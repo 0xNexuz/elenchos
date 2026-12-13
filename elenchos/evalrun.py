@@ -17,7 +17,7 @@ def run(split_name, corpus, queries, chunks, emb, bm_meta, E_meta, gi, lam):
     Q = data.split(queries, split_name)  # null queries are ranked too (the answer stage needs them) but not scored here
     gold_of = data.Gold(corpus, chunks)
     qt = [q["query"] for q in Q]
-    t = time.perf_counter(); Eq = emb.encode_queries(qt); embed_s = (time.perf_counter() - t) / len(qt)
+    Eq = emb.encode_queries(qt); embed_s = emb.seconds_per_query(qt)
     Dm = Eq @ E_meta.T
     t = time.perf_counter(); Bm = bm_meta.scores(qt); bm_s = (time.perf_counter() - t) / len(qt)
     chunk_publisher = np.array([corpus[c["a"]]["source"] for c in chunks])

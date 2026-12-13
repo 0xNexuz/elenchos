@@ -29,6 +29,13 @@ class Embedder:
     def encode_queries(self, qs):
         return self.encode([QUERY_PREFIX + q for q in qs], "q")
 
+    def seconds_per_query(self, qs, n=32):
+        """Uncached embedding time, so latency is honest even when the vectors come from the cache."""
+        import time
+        sample = [QUERY_PREFIX + q for q in qs[:n]]
+        t = time.perf_counter(); self._model().encode(sample, batch_size=1, normalize_embeddings=True, show_progress_bar=False)
+        return (time.perf_counter() - t) / max(1, len(sample))
+
 
 class HashEmbedder:
     """Deterministic stand-in for unit tests only (no model download)."""
@@ -41,6 +48,9 @@ class HashEmbedder:
 
     def encode_queries(self, qs):
         return self.encode(qs)
+
+    def seconds_per_query(self, qs, n=32):
+        return 0.0
 
 
 class BM25:
