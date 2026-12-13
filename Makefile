@@ -2,7 +2,7 @@ SHELL := /bin/bash
 HYDRADB_IMAGE ?= ghcr.io/hydra-db/hydradb:latest
 PY ?= python
 
-.PHONY: install hydradb hydradb-down test ingest eval answers
+.PHONY: install hydradb hydradb-down test ingest eval answers site
 
 install:
 	$(PY) -m pip install -q -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
@@ -41,3 +41,7 @@ answers:
 # Reruns every number: ingest into HydraDB through SelfGraph, tune on the tuning split, report on the held-out split.
 eval:
 	HYDRADB_TOKEN_FILE=.hydradb/auth-token $(PY) -m elenchos.evalrun --out results
+
+# Static explorer of the held-out results (every answer, path and passage is real run output).
+site:
+	$(PY) -m elenchos.site --results results --out site

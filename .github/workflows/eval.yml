@@ -8,6 +8,7 @@ on:
       questions:
         description: "Only answer the first N held-out questions (0 = all)"
         default: "0"
+permissions: { contents: write }
 jobs:
   eval:
     runs-on: ubuntu-latest
@@ -54,6 +55,16 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: results, path: results/ }
+      - run: make site
+      - name: Publish results and the explorer to their branches
+        if: env.ELENCHOS_LIMIT_ARTICLES == '0' && env.ELENCHOS_LIMIT_QUESTIONS == '0'
+        run: |
+          remote="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          push() { (cd "$1" && git init -q -b "$2" && git config user.name "Eleazar Ekhosu" && git config user.email "elikrypttt@gmail.com" && git add -A && git commit -qm "$3" && git push -f "$remote" "$2"); }
+          mkdir -p /tmp/res && cp results/retrieval.json results/answers.json results/answers_detail.json /tmp/res/
+          echo "run ${{ github.run_id }} at ${{ github.sha }}" > /tmp/res/RUN.txt
+          push /tmp/res results "Results from eval run ${{ github.run_id }}"
+          touch site/.nojekyll && push site gh-pages "Explorer built from eval run ${{ github.run_id }}"
       - name: Print results
         if: always()
         run: python -c "import json;r=json.load(open('results/retrieval.json'));print(json.dumps({k:r[k] for k in ('test','test_extra','graph','ingest','chosen_lam')},indent=1));print(open('results/answers.json').read())"

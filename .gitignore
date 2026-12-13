@@ -6,3 +6,5 @@ __pycache__/
 gate_results.json
 data/
 .pytest_cache/
+site/
+results/contexts_test.json
