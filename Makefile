@@ -2,7 +2,7 @@ SHELL := /bin/bash
 HYDRADB_IMAGE ?= ghcr.io/hydra-db/hydradb:latest
 PY ?= python
 
-.PHONY: install hydradb hydradb-down test ingest eval answers site
+.PHONY: install hydradb hydradb-down test ingest eval answers site ask
 
 install:
 	$(PY) -m pip install -q -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
@@ -45,3 +45,7 @@ eval:
 # Static explorer of the held-out results (every answer, path and passage is real run output).
 site:
 	$(PY) -m elenchos.site --results results --out site
+
+# Ask the live graph one question: make ask Q="Which company ... according to TechCrunch ... and The Verge?"
+ask:
+	HYDRADB_TOKEN_FILE=.hydradb/auth-token $(PY) -m elenchos.ask "$(Q)"
