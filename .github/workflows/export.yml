@@ -1,0 +1,19 @@
+name: export-dev-data
+on: workflow_dispatch
+permissions: { contents: write }
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: make install
+      - run: make hydradb
+      - run: HYDRADB_TOKEN_FILE=.hydradb/auth-token python scripts/export_dev.py /tmp/dev
+      - name: Push to the temporary dev-data branch
+        run: |
+          cd /tmp/dev && git init -q -b dev-data && git config user.name "Eleazar Ekhosu" && git config user.email "elikrypttt@gmail.com"
+          git add -A && git commit -qm "Temporary tuning data (MultiHop-RAG is ODC-BY, by Tang and Yang)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" dev-data
