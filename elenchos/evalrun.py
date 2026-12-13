@@ -32,6 +32,9 @@ def run(split_name, corpus, queries, chunks, emb, bm_meta, E_meta, gi, lam):
     sysf["vector_rag"] = lambda i: systems.vector(Dm[i])
     sysf["bm25"] = lambda i: systems.bm25(Bm[i])
     sysf["hybrid_rag"] = lambda i: systems.hybrid(Dm[i], Bm[i])
+    # A vector index given the same publisher and date edges as a metadata filter (no clause split): how much of the
+    # gain a filter alone buys the baseline.
+    sysf["vector_rag+publisher_filter"] = lambda i: systems.graph(Dm[i], [Dm[i]] * len(plans[i]), plans[i], chunk_article, lam=0.0)
     for l in lams:
         sysf[f"graph(lam={l})"] = (lambda l: lambda i: systems.graph(Bm[i], C[offs[i]:offs[i + 1]], plans[i], chunk_article, lam=l))(l)
     res, ranked = {}, {}
