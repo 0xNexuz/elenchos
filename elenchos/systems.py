@@ -17,29 +17,23 @@ def hybrid(dense_row, bm_row, **_):
     return [int(c) for c in np.argsort(-rrf(dense_row, bm_row))[:K]]
 
 
-def graph(dense_row, bm_row, plan, chunk_article, beta=0.0, **_):
-    """Graph picks the articles (publisher edges, entity support); the shared scorer orders chunks inside them."""
-    base = rrf(dense_row, bm_row)
-    if beta and plan["support"]:
-        sup = np.zeros(int(chunk_article.max()) + 1)
-        for a, w in plan["support"].items():
-            sup[a] = w
-        if sup.max() > 0:
-            base = base * (1 + beta * sup[chunk_article] / sup.max())
-    pubs = plan["publishers"]
-    if not pubs:
-        return [int(c) for c in np.argsort(-base)[:K]]
+def graph(bm_row, clause_rows, plan, chunk_publisher, lam=2.0, **_):
+    """Graph retrieval: each (publisher, clause) pair from the plan ranks only that publisher's passages
+    (Publisher -PUBLISHED-> Article -> passages) by the clause, backed off to the whole question."""
+    full = bm_row / (bm_row.max() + 1e-9)
+    if not plan:
+        return [int(c) for c in np.argsort(-full)[:K]]
     per = []
-    for p in pubs:
-        arts = plan["pub_articles"][p]
-        idx = np.flatnonzero(np.isin(chunk_article, list(arts))) if arts else np.array([], dtype=int)
-        per.append([int(c) for c in idx[np.argsort(-base[idx])][:K]])
+    for (pub, _), row in zip(plan, clause_rows):
+        idx = np.flatnonzero(chunk_publisher == pub)
+        s = row[idx] / (row[idx].max() + 1e-9) + lam * full[idx]
+        per.append([int(c) for c in idx[np.argsort(-s)][:K]])
     out = []
     for r in range(K):
         for p in per:
             if r < len(p) and p[r] not in out:
                 out.append(p[r])
-    for c in np.argsort(-base)[:K]:
+    for c in np.argsort(-full)[:K]:
         if int(c) not in out:
             out.append(int(c))
     return out[:K]

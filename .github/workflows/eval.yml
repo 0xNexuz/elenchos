@@ -5,13 +5,17 @@ on:
       limit:
         description: "Only ingest the first N articles (0 = all)"
         default: "0"
+      questions:
+        description: "Only answer the first N held-out questions (0 = all)"
+        default: "0"
 jobs:
   eval:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 300
     env:
       PYTHONUNBUFFERED: "1"
-      ELENCHOS_LIMIT_ARTICLES: ${{ github.event.inputs.limit || vars.ELENCHOS_LIMIT_ARTICLES || '0' }}
+      ELENCHOS_LIMIT_ARTICLES: ${{ github.event.inputs.limit || '0' }}
+      ELENCHOS_LIMIT_QUESTIONS: ${{ github.event.inputs.questions || '0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,11 +26,34 @@ jobs:
         with:
           path: .cache
           key: emb-${{ hashFiles('elenchos/data.py', 'elenchos/index.py') }}-${{ env.ELENCHOS_LIMIT_ARTICLES }}
+      - id: store
+        uses: actions/cache/restore@v4
+        with:
+          path: .hydradb
+          key: hydradb-store-${{ hashFiles('elenchos/ingest.py', 'elenchos/data.py', 'requirements.txt') }}-${{ env.ELENCHOS_LIMIT_ARTICLES }}
       - run: make hydradb
       - run: docker image inspect ghcr.io/hydra-db/hydradb:latest --format 'HydraDB image {{index .RepoDigests 0}}'
+      - run: make ingest
+      - name: Stop HydraDB so the store can be cached, then start it again from the same store
+        if: steps.store.outputs.cache-hit != 'true'
+        run: docker stop hydradb && sudo chown -R "$USER" .hydradb
+      - if: steps.store.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .hydradb
+          key: hydradb-store-${{ hashFiles('elenchos/ingest.py', 'elenchos/data.py', 'requirements.txt') }}-${{ env.ELENCHOS_LIMIT_ARTICLES }}
+      - if: steps.store.outputs.cache-hit != 'true'
+        run: make hydradb
       - run: make eval
+      - run: make answers
+        env: { OPENROUTER_API_KEY: "${{ secrets.OPENROUTER_API_KEY }}" }
       - if: always()
-        run: docker logs hydradb 2>&1 | tail -40
+        run: docker logs hydradb 2>&1 | grep -v AllVertexScan | tail -20
+      - if: always()
+        run: sudo chown -R "$USER" .hydradb || true
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: results, path: results/ }
+      - name: Print results
+        if: always()
+        run: python -c "import json;r=json.load(open('results/retrieval.json'));print(json.dumps({k:r[k] for k in ('test','test_extra','graph','ingest','chosen_lam')},indent=1));print(open('results/answers.json').read())"

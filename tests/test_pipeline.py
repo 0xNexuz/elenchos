@@ -9,7 +9,7 @@ def test_end_to_end(tmp_path):
     subprocess.run([sys.executable, "-m", "elenchos.evalrun", "--test-embedder", "--out", str(tmp_path)], cwd=ROOT, env=env, check=True)
     r = json.load(open(tmp_path / "retrieval.json"))
     assert r["ingest"]["articles"] == 6 and r["ingest"]["entities_linked"] > 0
-    assert r["test_extra"]["queries_naming_a_publisher"] > 0
+    assert r["test_extra"]["questions_naming_a_publisher"] > 0 and r["graph"]["mention_edges"] > 0
     assert r["test"]["graph"]["all"]["all_evidence@10"] >= r["test"]["vector_rag"]["all"]["all_evidence@10"]
 
 

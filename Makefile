@@ -2,7 +2,7 @@ SHELL := /bin/bash
 HYDRADB_IMAGE ?= ghcr.io/hydra-db/hydradb:latest
 PY ?= python
 
-.PHONY: install hydradb hydradb-down test eval
+.PHONY: install hydradb hydradb-down test ingest eval answers
 
 install:
 	$(PY) -m pip install -q -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
@@ -29,6 +29,14 @@ hydradb-down:
 
 test:
 	ELENCHOS_STORE=kuzu $(PY) -m pytest -q tests
+
+# Optional: ingest on its own (make eval does it too, and skips it when the graph is already complete).
+ingest:
+	HYDRADB_TOKEN_FILE=.hydradb/auth-token $(PY) -m elenchos.ingest
+
+# Answer accuracy, cost and latency on the held-out split. Needs OPENROUTER_API_KEY. Run after make eval.
+answers:
+	$(PY) -m elenchos.answer --out results
 
 # Reruns every number: ingest into HydraDB through SelfGraph, tune on the tuning split, report on the held-out split.
 eval:

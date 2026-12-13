@@ -1,119 +1,98 @@
-"""The graph side. SelfGraph turns each article into entities and relations and stores them in HydraDB.
+"""Graph traversal over what SelfGraph wrote to HydraDB."""
+import collections, re, time
 
-Graph shape (all written through SelfGraph):
-  (Publisher)-[PUBLISHED]->(Article)-[MENTIONS]->(entity extracted from the article text)
-plus whatever relations SelfGraph extracts between the entities themselves.
-
-At query time the graph, not the vector index, decides which articles are in play:
-  1. publishers named in the question -> their articles          (Publisher -PUBLISHED-> Article)
-  2. entities SelfGraph seeds from the question -> articles that mention them (Entity <-MENTIONS- Article)
-The shared chunk scorer then ranks passages inside those articles.
-"""
-import os, re, time, collections
+from .ingest import article_id, publisher_id, slug
 
 
-def slug(s):
-    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
+BRIDGE_TYPES = ("Person", "Organization", "Product", "Work", "Event", "Place", "Facility", "Law", "Group")
 
 
-def open_graph():
-    """HydraDB over Bolt by default. ELENCHOS_STORE=kuzu is for unit tests only."""
-    from selfgraph import SyncSelfGraph
-    if os.environ.get("ELENCHOS_STORE") == "kuzu":
-        from selfgraph import KuzuStore
-        store = KuzuStore(os.environ.get("ELENCHOS_KUZU_PATH", ":memory:"))
-    else:
-        from selfgraph import HydraDBStore
-        token = os.environ.get("HYDRADB_TOKEN") or open(os.environ.get("HYDRADB_TOKEN_FILE", ".hydradb/auth-token")).read().strip()
-        store = HydraDBStore(os.environ.get("HYDRADB_URI", "bolt://127.0.0.1:7687"), auth=("neo4j", token))
-    return SyncSelfGraph(store, namespace=os.environ.get("ELENCHOS_NAMESPACE", "elenchos"))
+class GraphIndex:
+    """The graph, read back out of HydraDB once at startup (SelfGraph export_facts), then traversed in memory.
 
+    Per-question store round trips cost ~350 ms each on a 40-article graph and grew with graph size, so the
+    traversal (Publisher -PUBLISHED-> Article -MENTIONS-> Entity) runs on this in-memory copy of what HydraDB holds.
+    """
 
-def article_id(i):
-    return f"article:a{i}"
-
-
-def publisher_id(name):
-    return f"publisher:{slug(name)}"
-
-
-def ingest(graph, corpus, log=print):
-    """Idempotent: SelfGraph skips a source whose text it already holds."""
-    t0 = time.time(); stats = collections.Counter(); tiers = None
-    pubs = sorted({a["source"] for a in corpus})
-    graph.insert.facts({"entities": [{"id": publisher_id(p), "type": "Publisher", "name": p} for p in pubs]})
-    for i, a in enumerate(corpus):
-        r = graph.insert.text(a["body"], source_id=f"a{i}", event_time=a.get("published_at") or None,
-                              metadata={"publisher": a["source"], "title": a["title"], "url": a["url"]})
-        tiers = tiers or dict(r.tiers)
-        ents = [e.id for e in r.entities]
-        if not ents and any("source_unchanged" in str(w) for w in r.warnings):
-            stats["unchanged"] += 1
-            continue
-        facts = {"entities": [{"id": article_id(i), "type": "Article", "name": a["title"],
-                               "properties": {"idx": i, "url": a["url"], "published_at": a.get("published_at", "")}}],
-                 "relations": [{"from_entity": publisher_id(a["source"]), "type": "PUBLISHED", "to_entity": article_id(i)}] +
-                              [{"from_entity": article_id(i), "type": "MENTIONS", "to_entity": e} for e in ents]}
-        graph.insert.facts(facts, event_time=a.get("published_at") or None)
-        stats["articles"] += 1; stats["entities_linked"] += len(ents); stats["relations_extracted"] += len(r.relations)
-        if (i + 1) % 25 == 0:
-            log(f"  ingested {i + 1}/{len(corpus)} articles in {time.time() - t0:.0f}s {dict(stats)}")
-    stats["seconds"] = round(time.time() - t0)
-    return dict(stats), tiers
-
-
-class GraphRetriever:
-    def __init__(self, graph, corpus, chunks):
-        self.g, self.corpus, self.chunks = graph, corpus, chunks
+    def __init__(self, graph, corpus, chunks, log=print):
+        t0 = time.time()
+        self.corpus, self.chunks = corpus, chunks
+        self.pub_articles = collections.defaultdict(set)
+        self.art_entities = collections.defaultdict(set)
+        self.entity = {}
+        try:
+            facts = graph.export_facts()
+            self.load_mode = "export_facts"
+            for e in facts["entities"]:
+                self.entity[e["id"]] = {"name": e.get("name", ""), "type": e.get("type", ""), "aliases": e.get("aliases", [])}
+            for r in facts["relations"]:
+                self._edge(r["from_entity"], r["type"], r["to_entity"])
+        except Exception as exc:  # fall back to typed neighbour reads; still HydraDB, just slower
+            log(f"export_facts failed ({type(exc).__name__}: {str(exc)[:120]}); reading neighbours instead")
+            self.load_mode = "neighbors"
+            for p in sorted({a["source"] for a in corpus}):
+                for n in graph.neighbors(publisher_id(p), depth=1, direction="out", types=["PUBLISHED"], limit=1000).neighbors:
+                    self._edge(publisher_id(p), "PUBLISHED", n.entity.id)
+            for i in range(len(corpus)):
+                for n in graph.neighbors(article_id(i), depth=1, direction="out", types=["MENTIONS"], limit=1000).neighbors:
+                    self.entity[n.entity.id] = {"name": n.entity.name, "type": n.entity.type, "aliases": list(n.entity.aliases)}
+                    self._edge(article_id(i), "MENTIONS", n.entity.id)
+        self.publisher_of_slug = {slug(a["source"]): a["source"] for a in corpus}
         self.publishers = sorted({a["source"] for a in corpus}, key=len, reverse=True)
-        self._pub_articles, self._ent_articles = {}, {}
-        self.calls = 0
+        self.ent_articles = collections.defaultdict(set)
+        for a, es in self.art_entities.items():
+            for e in es:
+                self.ent_articles[e].add(a)
+        # chunk-level mentions: which of the article's SelfGraph entities are named in this chunk
+        self.chunk_entities = []
+        for c in chunks:
+            found = set()
+            for e in self.art_entities.get(c["a"], ()):
+                info = self.entity.get(e)
+                if info and any(len(n) > 2 and n.lower() in c["text"] for n in [info["name"], *info["aliases"]]):
+                    found.add(e)
+            self.chunk_entities.append(found)
+        self.stats = {"load_mode": self.load_mode, "load_seconds": round(time.time() - t0, 1), "publishers": len(self.pub_articles),
+                      "articles_with_entities": len(self.art_entities), "entities": len(self.ent_articles),
+                      "published_edges": sum(len(v) for v in self.pub_articles.values()), "mention_edges": sum(len(v) for v in self.art_entities.values())}
 
-    def _article_idx(self, entity):
-        m = re.fullmatch(r"article:a(\d+)", entity.id)
-        return int(m.group(1)) if m else None
-
-    def _neighbors(self, eid, direction, rel):
-        self.calls += 1
-        res = self.g.neighbors(eid, depth=1, direction=direction, types=[rel], limit=1000)
-        out = set()
-        for n in res.neighbors:
-            i = self._article_idx(n.entity)
-            if i is not None and i < len(self.corpus):
-                out.add(i)
-        return out
-
-    def named_publishers(self, query):
-        found, low = [], query.lower()
-        for p in self.publishers:
-            if p.lower() in low:
-                found.append(p); low = low.replace(p.lower(), " ")
-        return found
+    def _edge(self, f, t, to):
+        if t == "PUBLISHED":
+            m = re.fullmatch(r"article:a(\d+)", to)
+            if m and int(m.group(1)) < len(self.corpus):
+                self.pub_articles[f].add(int(m.group(1)))
+        elif t == "MENTIONS":
+            m = re.fullmatch(r"article:a(\d+)", f)
+            if m and int(m.group(1)) < len(self.corpus):
+                self.art_entities[int(m.group(1))].add(to)
 
     def articles_of(self, publisher):
-        if publisher not in self._pub_articles:
-            self._pub_articles[publisher] = self._neighbors(publisher_id(publisher), "out", "PUBLISHED")
-        return self._pub_articles[publisher]
+        return self.pub_articles.get(publisher_id(publisher), set())
 
-    def articles_mentioning(self, eid):
-        if eid not in self._ent_articles:
-            self._ent_articles[eid] = self._neighbors(eid, "in", "MENTIONS")
-        return self._ent_articles[eid]
+    def plan(self, query):
+        """Split the question at each publisher it names: [(publisher, clause)]. The clause runs from that mention to the next."""
+        low, mask, ms = query.lower(), list(query.lower()), []
+        for p in self.publishers:
+            pl, st = p.lower(), 0
+            while True:
+                j = "".join(mask).find(pl, st)
+                if j < 0:
+                    break
+                ms.append((j, j + len(pl), p)); mask[j:j + len(pl)] = " " * len(pl); st = j + len(pl)
+        ms.sort()
+        out = []
+        for k, (s, e, p) in enumerate(ms):
+            lo = 0 if k == 0 else s
+            hi = len(query) if k == len(ms) - 1 else ms[k + 1][0]
+            out.append((p, query[lo:hi]))
+        return out
 
-    def plan(self, query, k_seeds=12, max_df=80):
-        """Returns the named publishers, their articles, and per-article entity support with the path that earned it."""
-        pubs = self.named_publishers(query)
-        self.calls += 1
-        hits = self.g.search(query, kinds=["entity"], k=k_seeds).hits
-        support = collections.defaultdict(float); paths = collections.defaultdict(list)
-        for h in hits:
-            e = h.entity
-            if e is None or e.type in ("Publisher", "Article"):
-                continue
-            arts = self.articles_mentioning(e.id)
-            if not arts or len(arts) > max_df:
-                continue
-            w = float(h.score) / (len(arts) ** 0.5)
-            for a in arts:
-                support[a] += w; paths[a].append(e.name)
-        return {"publishers": pubs, "pub_articles": {p: self.articles_of(p) for p in pubs}, "support": dict(support), "paths": dict(paths)}
+    def bridges(self, chunk_ids, top=5):
+        """Entities named in retrieved passages from two or more different articles: how the evidence connects."""
+        arts = collections.defaultdict(set)
+        for c in chunk_ids:
+            for e in self.chunk_entities[c]:
+                arts[e].add(self.chunks[c]["a"])
+        cand = [(len(a), -len(self.ent_articles[e]), e) for e, a in arts.items() if len(a) >= 2 and self.entity[e]["type"] in BRIDGE_TYPES and len(self.entity[e]["name"]) > 3]
+        cand.sort(reverse=True)
+        return [{"id": e, "name": self.entity[e]["name"], "type": self.entity[e]["type"], "articles": sorted(arts[e])} for _, _, e in cand[:top]]

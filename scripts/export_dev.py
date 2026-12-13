@@ -4,7 +4,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 from elenchos import data
 from elenchos.index import Embedder
-from elenchos.graph import open_graph, ingest
+from elenchos.ingest import open_graph, ingest
 
 out = sys.argv[1]; os.makedirs(out, exist_ok=True)
 corpus, queries = data.load(); chunks = data.chunk(corpus)
