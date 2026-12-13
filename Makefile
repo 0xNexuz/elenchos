@@ -1,0 +1,35 @@
+SHELL := /bin/bash
+HYDRADB_IMAGE ?= ghcr.io/hydra-db/hydradb:latest
+PY ?= python
+
+.PHONY: install hydradb hydradb-down test eval
+
+install:
+	$(PY) -m pip install -q -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+	$(PY) -m spacy download en_core_web_sm -q || true
+
+# Single local HydraDB node, per the HydraDB README. Data persists in .hydradb/store.
+hydradb:
+	@mkdir -p .hydradb/store
+	@[ -f .hydradb/auth-token ] || (head -c 24 /dev/urandom | base64 | tr -d '\n' > .hydradb/auth-token && chmod 600 .hydradb/auth-token)
+	@if [ "$$(uname)" = "Linux" ]; then sudo chown -R 10001:10001 .hydradb/store; sudo chown 10001:10001 .hydradb/auth-token; sudo chmod 644 .hydradb/auth-token; fi
+	@docker rm -f hydradb >/dev/null 2>&1 || true
+	docker run -d --name hydradb \
+	  -p 127.0.0.1:7687:7687 -p 127.0.0.1:8443:8443 -p 127.0.0.1:9090:9090 \
+	  -v "$$PWD/.hydradb/store:/data" -v "$$PWD/.hydradb/auth-token:/run/secrets/auth-token:ro" \
+	  -e CLOUD_PROVIDER=local -e LOCAL_PATH=/data -e GRAPH_NAMESPACE=default -e GRAPH_ID=default \
+	  -e GRAPH_CELL_ID=cell-0 -e GRAPH_CELLS=cell-0 -e GRAPH_NODE_ID=node-0 \
+	  -e GRAPH_ADVERTISED_BOLT_ADDR=127.0.0.1:7687 -e GRAPH_BOLT_NODE_ADDRESSES=node-0=127.0.0.1:7687 \
+	  -e GRAPH_AUTH_TOKEN_FILE=/run/secrets/auth-token -e GRAPH_ALLOW_PLAINTEXT=true -e GRAPH_WAL_FLUSH_INTERVAL_MS=1 \
+	  $(HYDRADB_IMAGE)
+	@for i in $$(seq 1 60); do curl -fsS http://127.0.0.1:9090/readyz >/dev/null 2>&1 && echo "HydraDB ready" && exit 0; sleep 1; done; docker logs hydradb | tail -30; exit 1
+
+hydradb-down:
+	docker rm -f hydradb
+
+test:
+	ELENCHOS_STORE=kuzu $(PY) -m pytest -q tests
+
+# Reruns every number: ingest into HydraDB through SelfGraph, tune on the tuning split, report on the held-out split.
+eval:
+	HYDRADB_TOKEN_FILE=.hydradb/auth-token $(PY) -m elenchos.evalrun --out results

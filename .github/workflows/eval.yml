@@ -1,0 +1,33 @@
+name: eval
+on:
+  push:
+    paths: ["elenchos/**", "tests/**", "Makefile", "requirements.txt", ".github/workflows/eval.yml"]
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Only ingest the first N articles (0 = all)"
+        default: "0"
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      ELENCHOS_LIMIT_ARTICLES: ${{ github.event.inputs.limit || vars.ELENCHOS_LIMIT_ARTICLES || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: make install
+      - run: make test
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: emb-${{ hashFiles('elenchos/data.py', 'elenchos/index.py') }}-${{ env.ELENCHOS_LIMIT_ARTICLES }}
+      - run: make hydradb
+      - run: docker image inspect ghcr.io/hydra-db/hydradb:latest --format 'HydraDB image {{index .RepoDigests 0}}'
+      - run: make eval
+      - if: always()
+        run: docker logs hydradb 2>&1 | tail -40
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: results, path: results/ }

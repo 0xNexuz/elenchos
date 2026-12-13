@@ -1,0 +1,749 @@
+[
+ {
+  "query": "Who was named interim chief at the company whose chief was removed, according to TechCrunch, and who did staff demand back according to The Verge?",
+  "answer": "Dana Whitlock",
+  "question_type": "inference_query",
+  "evidence_list": [
+   {
+    "title": "Orion Labs removes chief",
+    "url": "https://example.test/0",
+    "source": "TechCrunch",
+    "fact": "The company named Priya Raman as interim chief."
+   },
+   {
+    "title": "Orion Labs staff threaten to quit",
+    "url": "https://example.test/1",
+    "source": "The Verge",
+    "fact": "More than five hundred Orion Labs employees signed a letter demanding the return of Dana Whitlock."
+   }
+  ]
+ },
+ {
+  "query": "Does the Fortune article about Kestrel Bank and the TechCrunch article about Kestrel Bank both mention Tomas Averill?",
+  "answer": "Yes",
+  "question_type": "comparison_query",
+  "evidence_list": [
+   {
+    "title": "Kestrel Bank fined",
+    "url": "https://example.test/2",
+    "source": "Fortune",
+    "fact": "Chief executive Tomas Averill apologised."
+   },
+   {
+    "title": "Kestrel Bank launches app",
+    "url": "https://example.test/4",
+    "source": "TechCrunch",
+    "fact": "Tomas Averill said the app would reach customers in Geneva first."
+   }
+  ]
+ },
+ {
+  "query": "Which team did Harbor City beat according to Sporting News, and what did that team do next according to The Verge?",
+  "answer": "Northfield Rovers",
+  "question_type": "temporal_query",
+  "evidence_list": [
+   {
+    "title": "Harbor City win the cup",
+    "url": "https://example.test/3",
+    "source": "Sporting News",
+    "fact": "Harbor City beat Northfield Rovers to win the cup."
+   },
+   {
+    "title": "Northfield Rovers sack coach",
+    "url": "https://example.test/5",
+    "source": "The Verge",
+    "fact": "Northfield Rovers sacked their coach after losing the cup to Harbor City."
+   }
+  ]
+ },
+ {
+  "query": "What did the Mars colony report say about Kestrel Bank?",
+  "answer": "Insufficient information.",
+  "question_type": "null_query",
+  "evidence_list": []
+ },
+ {
+  "query": "Who was named interim chief at the company whose chief was removed, according to TechCrunch, and who did staff demand back according to The Verge? (variant 0)",
+  "answer": "Dana Whitlock",
+  "question_type": "inference_query",
+  "evidence_list": [
+   {
+    "title": "Orion Labs removes chief",
+    "url": "https://example.test/0",
+    "source": "TechCrunch",
+    "fact": "The company named Priya Raman as interim chief."
+   },
+   {
+    "title": "Orion Labs staff threaten to quit",
+    "url": "https://example.test/1",
+    "source": "The Verge",
+    "fact": "More than five hundred Orion Labs employees signed a letter demanding the return of Dana Whitlock."
+   }
+  ]
+ },
+ {
+  "query": "Does the Fortune article about Kestrel Bank and the TechCrunch article about Kestrel Bank both mention Tomas Averill? (variant 0)",
+  "answer": "Yes",
+  "question_type": "comparison_query",
+  "evidence_list": [
+   {
+    "title": "Kestrel Bank fined",
+    "url": "https://example.test/2",
+    "source": "Fortune",
+    "fact": "Chief executive Tomas Averill apologised."
+   },
+   {
+    "title": "Kestrel Bank launches app",
+    "url": "https://example.test/4",
+    "source": "TechCrunch",
+    "fact": "Tomas Averill said the app would reach customers in Geneva first."
+   }
+  ]
+ },
+ {
+  "query": "Which team did Harbor City beat according to Sporting News, and what did that team do next according to The Verge? (variant 0)",
+  "answer": "Northfield Rovers",
+  "question_type": "temporal_query",
+  "evidence_list": [
+   {
+    "title": "Harbor City win the cup",
+    "url": "https://example.test/3",
+    "source": "Sporting News",
+    "fact": "Harbor City beat Northfield Rovers to win the cup."
+   },
+   {
+    "title": "Northfield Rovers sack coach",
+    "url": "https://example.test/5",
+    "source": "The Verge",
+    "fact": "Northfield Rovers sacked their coach after losing the cup to Harbor City."
+   }
+  ]
+ },
+ {
+  "query": "Who was named interim chief at the company whose chief was removed, according to TechCrunch, and who did staff demand back according to The Verge? (variant 1)",
+  "answer": "Dana Whitlock",
+  "question_type": "inference_query",
+  "evidence_list": [
+   {
+    "title": "Orion Labs removes chief",
+    "url": "https://example.test/0",
+    "source": "TechCrunch",
+    "fact": "The company named Priya Raman as interim chief."
+   },
+   {
+    "title": "Orion Labs staff threaten to quit",
+    "url": "https://example.test/1",
+    "source": "The Verge",
+    "fact": "More than five hundred Orion Labs employees signed a letter demanding the return of Dana Whitlock."
+   }
+  ]
+ },
+ {
+  "query": "Does the Fortune article about Kestrel Bank and the TechCrunch article about Kestrel Bank both mention Tomas Averill? (variant 1)",
+  "answer": "Yes",
+  "question_type": "comparison_query",
+  "evidence_list": [
+   {
+    "title": "Kestrel Bank fined",
+    "url": "https://example.test/2",
+    "source": "Fortune",
+    "fact": "Chief executive Tomas Averill apologised."
+   },
+   {
+    "title": "Kestrel Bank launches app",
+    "url": "https://example.test/4",
+    "source": "TechCrunch",
+    "fact": "Tomas Averill said the app would reach customers in Geneva first."
+   }
+  ]
+ },
+ {
+  "query": "Which team did Harbor City beat according to Sporting News, and what did that team do next according to The Verge? (variant 1)",
+  "answer": "Northfield Rovers",
+  "question_type": "temporal_query",
+  "evidence_list": [
+   {
+    "title": "Harbor City win the cup",
+    "url": "https://example.test/3",
+    "source": "Sporting News",
+    "fact": "Harbor City beat Northfield Rovers to win the cup."
+   },
+   {
+    "title": "Northfield Rovers sack coach",
+    "url": "https://example.test/5",
+    "source": "The Verge",
+    "fact": "Northfield Rovers sacked their coach after losing the cup to Harbor City."
+   }
+  ]
+ },
+ {
+  "query": "Who was named interim chief at the company whose chief was removed, according to TechCrunch, and who did staff demand back according to The Verge? (variant 2)",
+  "answer": "Dana Whitlock",
+  "question_type": "inference_query",
+  "evidence_list": [
+   {
+    "title": "Orion Labs removes chief",
+    "url": "https://example.test/0",
+    "source": "TechCrunch",
+    "fact": "The company named Priya Raman as interim chief."
+   },
+   {
+    "title": "Orion Labs staff threaten to quit",
+    "url": "https://example.test/1",
+    "source": "The Verge",
+    "fact": "More than five hundred Orion Labs employees signed a letter demanding the return of Dana Whitlock."
+   }
+  ]
+ },
+ {
+  "query": "Does the Fortune article about Kestrel Bank and the TechCrunch article about Kestrel Bank both mention Tomas Averill? (variant 2)",
+  "answer": "Yes",
+  "question_type": "comparison_query",
+  "evidence_list": [
+   {
+    "title": "Kestrel Bank fined",
+    "url": "https://example.test/2",
+    "source": "Fortune",
+    "fact": "Chief executive Tomas Averill apologised."
+   },
+   {
+    "title": "Kestrel Bank launches app",
+    "url": "https://example.test/4",
+    "source": "TechCrunch",
+    "fact": "Tomas Averill said the app would reach customers in Geneva first."
+   }
+  ]
+ },
+ {
+  "query": "Which team did Harbor City beat according to Sporting News, and what did that team do next according to The Verge? (variant 2)",
+  "answer": "Northfield Rovers",
+  "question_type": "temporal_query",
+  "evidence_list": [
+   {
+    "title": "Harbor City win the cup",
+    "url": "https://example.test/3",
+    "source": "Sporting News",
+    "fact": "Harbor City beat Northfield Rovers to win the cup."
+   },
+   {
+    "title": "Northfield Rovers sack coach",
+    "url": "https://example.test/5",
+    "source": "The Verge",
+    "fact": "Northfield Rovers sacked their coach after losing the cup to Harbor City."
+   }
+  ]
+ },
+ {
+  "query": "Who was named interim chief at the company whose chief was removed, according to TechCrunch, and who did staff demand back according to The Verge? (variant 3)",
+  "answer": "Dana Whitlock",
+  "question_type": "inference_query",
+  "evidence_list": [
+   {
+    "title": "Orion Labs removes chief",
+    "url": "https://example.test/0",
+    "source": "TechCrunch",
+    "fact": "The company named Priya Raman as interim chief."
+   },
+   {
+    "title": "Orion Labs staff threaten to quit",
+    "url": "https://example.test/1",
+    "source": "The Verge",
+    "fact": "More than five hundred Orion Labs employees signed a letter demanding the return of Dana Whitlock."
+   }
+  ]
+ },
+ {
+  "query": "Does the Fortune article about Kestrel Bank and the TechCrunch article about Kestrel Bank both mention Tomas Averill? (variant 3)",
+  "answer": "Yes",
+  "question_type": "comparison_query",
+  "evidence_list": [
+   {
+    "title": "Kestrel Bank fined",
+    "url": "https://example.test/2",
+    "source": "Fortune",
+    "fact": "Chief executive Tomas Averill apologised."
+   },
+   {
+    "title": "Kestrel Bank launches app",
+    "url": "https://example.test/4",
+    "source": "TechCrunch",
+    "fact": "Tomas Averill said the app would reach customers in Geneva first."
+   }
+  ]
+ },
+ {
+  "query": "Which team did Harbor City beat according to Sporting News, and what did that team do next according to The Verge? (variant 3)",
+  "answer": "Northfield Rovers",
+  "question_type": "temporal_query",
+  "evidence_list": [
+   {
+    "title": "Harbor City win the cup",
+    "url": "https://example.test/3",
+    "source": "Sporting News",
+    "fact": "Harbor City beat Northfield Rovers to win the cup."
+   },
+   {
+    "title": "Northfield Rovers sack coach",
+    "url": "https://example.test/5",
+    "source": "The Verge",
+    "fact": "Northfield Rovers sacked their coach after losing the cup to Harbor City."
+   }
+  ]
+ },
+ {
+  "query": "Who was named interim chief at the company whose chief was removed, according to TechCrunch, and who did staff demand back according to The Verge? (variant 4)",
+  "answer": "Dana Whitlock",
+  "question_type": "inference_query",
+  "evidence_list": [
+   {
+    "title": "Orion Labs removes chief",
+    "url": "https://example.test/0",
+    "source": "TechCrunch",
+    "fact": "The company named Priya Raman as interim chief."
+   },
+   {
+    "title": "Orion Labs staff threaten to quit",
+    "url": "https://example.test/1",
+    "source": "The Verge",
+    "fact": "More than five hundred Orion Labs employees signed a letter demanding the return of Dana Whitlock."
+   }
+  ]
+ },
+ {
+  "query": "Does the Fortune article about Kestrel Bank and the TechCrunch article about Kestrel Bank both mention Tomas Averill? (variant 4)",
+  "answer": "Yes",
+  "question_type": "comparison_query",
+  "evidence_list": [
+   {
+    "title": "Kestrel Bank fined",
+    "url": "https://example.test/2",
+    "source": "Fortune",
+    "fact": "Chief executive Tomas Averill apologised."
+   },
+   {
+    "title": "Kestrel Bank launches app",
+    "url": "https://example.test/4",
+    "source": "TechCrunch",
+    "fact": "Tomas Averill said the app would reach customers in Geneva first."
+   }
+  ]
+ },
+ {
+  "query": "Which team did Harbor City beat according to Sporting News, and what did that team do next according to The Verge? (variant 4)",
+  "answer": "Northfield Rovers",
+  "question_type": "temporal_query",
+  "evidence_list": [
+   {
+    "title": "Harbor City win the cup",
+    "url": "https://example.test/3",
+    "source": "Sporting News",
+    "fact": "Harbor City beat Northfield Rovers to win the cup."
+   },
+   {
+    "title": "Northfield Rovers sack coach",
+    "url": "https://example.test/5",
+    "source": "The Verge",
+    "fact": "Northfield Rovers sacked their coach after losing the cup to Harbor City."
+   }
+  ]
+ },
+ {
+  "query": "Who was named interim chief at the company whose chief was removed, according to TechCrunch, and who did staff demand back according to The Verge? (variant 5)",
+  "answer": "Dana Whitlock",
+  "question_type": "inference_query",
+  "evidence_list": [
+   {
+    "title": "Orion Labs removes chief",
+    "url": "https://example.test/0",
+    "source": "TechCrunch",
+    "fact": "The company named Priya Raman as interim chief."
+   },
+   {
+    "title": "Orion Labs staff threaten to quit",
+    "url": "https://example.test/1",
+    "source": "The Verge",
+    "fact": "More than five hundred Orion Labs employees signed a letter demanding the return of Dana Whitlock."
+   }
+  ]
+ },
+ {
+  "query": "Does the Fortune article about Kestrel Bank and the TechCrunch article about Kestrel Bank both mention Tomas Averill? (variant 5)",
+  "answer": "Yes",
+  "question_type": "comparison_query",
+  "evidence_list": [
+   {
+    "title": "Kestrel Bank fined",
+    "url": "https://example.test/2",
+    "source": "Fortune",
+    "fact": "Chief executive Tomas Averill apologised."
+   },
+   {
+    "title": "Kestrel Bank launches app",
+    "url": "https://example.test/4",
+    "source": "TechCrunch",
+    "fact": "Tomas Averill said the app would reach customers in Geneva first."
+   }
+  ]
+ },
+ {
+  "query": "Which team did Harbor City beat according to Sporting News, and what did that team do next according to The Verge? (variant 5)",
+  "answer": "Northfield Rovers",
+  "question_type": "temporal_query",
+  "evidence_list": [
+   {
+    "title": "Harbor City win the cup",
+    "url": "https://example.test/3",
+    "source": "Sporting News",
+    "fact": "Harbor City beat Northfield Rovers to win the cup."
+   },
+   {
+    "title": "Northfield Rovers sack coach",
+    "url": "https://example.test/5",
+    "source": "The Verge",
+    "fact": "Northfield Rovers sacked their coach after losing the cup to Harbor City."
+   }
+  ]
+ },
+ {
+  "query": "Who was named interim chief at the company whose chief was removed, according to TechCrunch, and who did staff demand back according to The Verge? (variant 6)",
+  "answer": "Dana Whitlock",
+  "question_type": "inference_query",
+  "evidence_list": [
+   {
+    "title": "Orion Labs removes chief",
+    "url": "https://example.test/0",
+    "source": "TechCrunch",
+    "fact": "The company named Priya Raman as interim chief."
+   },
+   {
+    "title": "Orion Labs staff threaten to quit",
+    "url": "https://example.test/1",
+    "source": "The Verge",
+    "fact": "More than five hundred Orion Labs employees signed a letter demanding the return of Dana Whitlock."
+   }
+  ]
+ },
+ {
+  "query": "Does the Fortune article about Kestrel Bank and the TechCrunch article about Kestrel Bank both mention Tomas Averill? (variant 6)",
+  "answer": "Yes",
+  "question_type": "comparison_query",
+  "evidence_list": [
+   {
+    "title": "Kestrel Bank fined",
+    "url": "https://example.test/2",
+    "source": "Fortune",
+    "fact": "Chief executive Tomas Averill apologised."
+   },
+   {
+    "title": "Kestrel Bank launches app",
+    "url": "https://example.test/4",
+    "source": "TechCrunch",
+    "fact": "Tomas Averill said the app would reach customers in Geneva first."
+   }
+  ]
+ },
+ {
+  "query": "Which team did Harbor City beat according to Sporting News, and what did that team do next according to The Verge? (variant 6)",
+  "answer": "Northfield Rovers",
+  "question_type": "temporal_query",
+  "evidence_list": [
+   {
+    "title": "Harbor City win the cup",
+    "url": "https://example.test/3",
+    "source": "Sporting News",
+    "fact": "Harbor City beat Northfield Rovers to win the cup."
+   },
+   {
+    "title": "Northfield Rovers sack coach",
+    "url": "https://example.test/5",
+    "source": "The Verge",
+    "fact": "Northfield Rovers sacked their coach after losing the cup to Harbor City."
+   }
+  ]
+ },
+ {
+  "query": "Who was named interim chief at the company whose chief was removed, according to TechCrunch, and who did staff demand back according to The Verge? (variant 7)",
+  "answer": "Dana Whitlock",
+  "question_type": "inference_query",
+  "evidence_list": [
+   {
+    "title": "Orion Labs removes chief",
+    "url": "https://example.test/0",
+    "source": "TechCrunch",
+    "fact": "The company named Priya Raman as interim chief."
+   },
+   {
+    "title": "Orion Labs staff threaten to quit",
+    "url": "https://example.test/1",
+    "source": "The Verge",
+    "fact": "More than five hundred Orion Labs employees signed a letter demanding the return of Dana Whitlock."
+   }
+  ]
+ },
+ {
+  "query": "Does the Fortune article about Kestrel Bank and the TechCrunch article about Kestrel Bank both mention Tomas Averill? (variant 7)",
+  "answer": "Yes",
+  "question_type": "comparison_query",
+  "evidence_list": [
+   {
+    "title": "Kestrel Bank fined",
+    "url": "https://example.test/2",
+    "source": "Fortune",
+    "fact": "Chief executive Tomas Averill apologised."
+   },
+   {
+    "title": "Kestrel Bank launches app",
+    "url": "https://example.test/4",
+    "source": "TechCrunch",
+    "fact": "Tomas Averill said the app would reach customers in Geneva first."
+   }
+  ]
+ },
+ {
+  "query": "Which team did Harbor City beat according to Sporting News, and what did that team do next according to The Verge? (variant 7)",
+  "answer": "Northfield Rovers",
+  "question_type": "temporal_query",
+  "evidence_list": [
+   {
+    "title": "Harbor City win the cup",
+    "url": "https://example.test/3",
+    "source": "Sporting News",
+    "fact": "Harbor City beat Northfield Rovers to win the cup."
+   },
+   {
+    "title": "Northfield Rovers sack coach",
+    "url": "https://example.test/5",
+    "source": "The Verge",
+    "fact": "Northfield Rovers sacked their coach after losing the cup to Harbor City."
+   }
+  ]
+ },
+ {
+  "query": "Who was named interim chief at the company whose chief was removed, according to TechCrunch, and who did staff demand back according to The Verge? (variant 8)",
+  "answer": "Dana Whitlock",
+  "question_type": "inference_query",
+  "evidence_list": [
+   {
+    "title": "Orion Labs removes chief",
+    "url": "https://example.test/0",
+    "source": "TechCrunch",
+    "fact": "The company named Priya Raman as interim chief."
+   },
+   {
+    "title": "Orion Labs staff threaten to quit",
+    "url": "https://example.test/1",
+    "source": "The Verge",
+    "fact": "More than five hundred Orion Labs employees signed a letter demanding the return of Dana Whitlock."
+   }
+  ]
+ },
+ {
+  "query": "Does the Fortune article about Kestrel Bank and the TechCrunch article about Kestrel Bank both mention Tomas Averill? (variant 8)",
+  "answer": "Yes",
+  "question_type": "comparison_query",
+  "evidence_list": [
+   {
+    "title": "Kestrel Bank fined",
+    "url": "https://example.test/2",
+    "source": "Fortune",
+    "fact": "Chief executive Tomas Averill apologised."
+   },
+   {
+    "title": "Kestrel Bank launches app",
+    "url": "https://example.test/4",
+    "source": "TechCrunch",
+    "fact": "Tomas Averill said the app would reach customers in Geneva first."
+   }
+  ]
+ },
+ {
+  "query": "Which team did Harbor City beat according to Sporting News, and what did that team do next according to The Verge? (variant 8)",
+  "answer": "Northfield Rovers",
+  "question_type": "temporal_query",
+  "evidence_list": [
+   {
+    "title": "Harbor City win the cup",
+    "url": "https://example.test/3",
+    "source": "Sporting News",
+    "fact": "Harbor City beat Northfield Rovers to win the cup."
+   },
+   {
+    "title": "Northfield Rovers sack coach",
+    "url": "https://example.test/5",
+    "source": "The Verge",
+    "fact": "Northfield Rovers sacked their coach after losing the cup to Harbor City."
+   }
+  ]
+ },
+ {
+  "query": "Who was named interim chief at the company whose chief was removed, according to TechCrunch, and who did staff demand back according to The Verge? (variant 9)",
+  "answer": "Dana Whitlock",
+  "question_type": "inference_query",
+  "evidence_list": [
+   {
+    "title": "Orion Labs removes chief",
+    "url": "https://example.test/0",
+    "source": "TechCrunch",
+    "fact": "The company named Priya Raman as interim chief."
+   },
+   {
+    "title": "Orion Labs staff threaten to quit",
+    "url": "https://example.test/1",
+    "source": "The Verge",
+    "fact": "More than five hundred Orion Labs employees signed a letter demanding the return of Dana Whitlock."
+   }
+  ]
+ },
+ {
+  "query": "Does the Fortune article about Kestrel Bank and the TechCrunch article about Kestrel Bank both mention Tomas Averill? (variant 9)",
+  "answer": "Yes",
+  "question_type": "comparison_query",
+  "evidence_list": [
+   {
+    "title": "Kestrel Bank fined",
+    "url": "https://example.test/2",
+    "source": "Fortune",
+    "fact": "Chief executive Tomas Averill apologised."
+   },
+   {
+    "title": "Kestrel Bank launches app",
+    "url": "https://example.test/4",
+    "source": "TechCrunch",
+    "fact": "Tomas Averill said the app would reach customers in Geneva first."
+   }
+  ]
+ },
+ {
+  "query": "Which team did Harbor City beat according to Sporting News, and what did that team do next according to The Verge? (variant 9)",
+  "answer": "Northfield Rovers",
+  "question_type": "temporal_query",
+  "evidence_list": [
+   {
+    "title": "Harbor City win the cup",
+    "url": "https://example.test/3",
+    "source": "Sporting News",
+    "fact": "Harbor City beat Northfield Rovers to win the cup."
+   },
+   {
+    "title": "Northfield Rovers sack coach",
+    "url": "https://example.test/5",
+    "source": "The Verge",
+    "fact": "Northfield Rovers sacked their coach after losing the cup to Harbor City."
+   }
+  ]
+ },
+ {
+  "query": "Who was named interim chief at the company whose chief was removed, according to TechCrunch, and who did staff demand back according to The Verge? (variant 10)",
+  "answer": "Dana Whitlock",
+  "question_type": "inference_query",
+  "evidence_list": [
+   {
+    "title": "Orion Labs removes chief",
+    "url": "https://example.test/0",
+    "source": "TechCrunch",
+    "fact": "The company named Priya Raman as interim chief."
+   },
+   {
+    "title": "Orion Labs staff threaten to quit",
+    "url": "https://example.test/1",
+    "source": "The Verge",
+    "fact": "More than five hundred Orion Labs employees signed a letter demanding the return of Dana Whitlock."
+   }
+  ]
+ },
+ {
+  "query": "Does the Fortune article about Kestrel Bank and the TechCrunch article about Kestrel Bank both mention Tomas Averill? (variant 10)",
+  "answer": "Yes",
+  "question_type": "comparison_query",
+  "evidence_list": [
+   {
+    "title": "Kestrel Bank fined",
+    "url": "https://example.test/2",
+    "source": "Fortune",
+    "fact": "Chief executive Tomas Averill apologised."
+   },
+   {
+    "title": "Kestrel Bank launches app",
+    "url": "https://example.test/4",
+    "source": "TechCrunch",
+    "fact": "Tomas Averill said the app would reach customers in Geneva first."
+   }
+  ]
+ },
+ {
+  "query": "Which team did Harbor City beat according to Sporting News, and what did that team do next according to The Verge? (variant 10)",
+  "answer": "Northfield Rovers",
+  "question_type": "temporal_query",
+  "evidence_list": [
+   {
+    "title": "Harbor City win the cup",
+    "url": "https://example.test/3",
+    "source": "Sporting News",
+    "fact": "Harbor City beat Northfield Rovers to win the cup."
+   },
+   {
+    "title": "Northfield Rovers sack coach",
+    "url": "https://example.test/5",
+    "source": "The Verge",
+    "fact": "Northfield Rovers sacked their coach after losing the cup to Harbor City."
+   }
+  ]
+ },
+ {
+  "query": "Who was named interim chief at the company whose chief was removed, according to TechCrunch, and who did staff demand back according to The Verge? (variant 11)",
+  "answer": "Dana Whitlock",
+  "question_type": "inference_query",
+  "evidence_list": [
+   {
+    "title": "Orion Labs removes chief",
+    "url": "https://example.test/0",
+    "source": "TechCrunch",
+    "fact": "The company named Priya Raman as interim chief."
+   },
+   {
+    "title": "Orion Labs staff threaten to quit",
+    "url": "https://example.test/1",
+    "source": "The Verge",
+    "fact": "More than five hundred Orion Labs employees signed a letter demanding the return of Dana Whitlock."
+   }
+  ]
+ },
+ {
+  "query": "Does the Fortune article about Kestrel Bank and the TechCrunch article about Kestrel Bank both mention Tomas Averill? (variant 11)",
+  "answer": "Yes",
+  "question_type": "comparison_query",
+  "evidence_list": [
+   {
+    "title": "Kestrel Bank fined",
+    "url": "https://example.test/2",
+    "source": "Fortune",
+    "fact": "Chief executive Tomas Averill apologised."
+   },
+   {
+    "title": "Kestrel Bank launches app",
+    "url": "https://example.test/4",
+    "source": "TechCrunch",
+    "fact": "Tomas Averill said the app would reach customers in Geneva first."
+   }
+  ]
+ },
+ {
+  "query": "Which team did Harbor City beat according to Sporting News, and what did that team do next according to The Verge? (variant 11)",
+  "answer": "Northfield Rovers",
+  "question_type": "temporal_query",
+  "evidence_list": [
+   {
+    "title": "Harbor City win the cup",
+    "url": "https://example.test/3",
+    "source": "Sporting News",
+    "fact": "Harbor City beat Northfield Rovers to win the cup."
+   },
+   {
+    "title": "Northfield Rovers sack coach",
+    "url": "https://example.test/5",
+    "source": "The Verge",
+    "fact": "Northfield Rovers sacked their coach after losing the cup to Harbor City."
+   }
+  ]
+ }
+]
