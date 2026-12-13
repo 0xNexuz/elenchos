@@ -1,0 +1,29 @@
+name: gate
+on:
+  push:
+    paths: ["eval/gate_multihop.py", ".github/workflows/gate.yml"]
+  workflow_dispatch:
+jobs:
+  multihop-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -q "sentence-transformers>=3" huggingface_hub scikit-learn scipy numpy --extra-index-url https://download.pytorch.org/whl/cpu
+      - run: python eval/gate_multihop.py
+      - uses: actions/upload-artifact@v4
+        with: { name: gate-results, path: gate_results.json }
+  stack-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: HydraDB README (docker section)
+        run: curl -sL https://raw.githubusercontent.com/hydra-db/hydradb/main/README.md | sed -n '1,140p'
+      - name: SelfGraph README (HydraDB + API sections)
+        run: curl -sL https://raw.githubusercontent.com/hydra-db/selfgraph/main/README.md | head -c 14000
+      - name: Pull HydraDB image
+        run: docker pull ghcr.io/hydra-db/hydradb:latest && docker image inspect ghcr.io/hydra-db/hydradb:latest --format '{{.Config.Entrypoint}} {{.Config.Cmd}} {{.Config.Env}} {{.Config.ExposedPorts}}'
+      - name: Install SelfGraph
+        run: pip install -q "selfgraph[all]" && pip show selfgraph | head -3 && python -c "import selfgraph; print([n for n in dir(selfgraph) if not n.startswith('_')])"

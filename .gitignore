@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+.env
+gate_results.json
+data/
