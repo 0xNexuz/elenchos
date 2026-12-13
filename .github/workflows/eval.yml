@@ -1,7 +1,5 @@
 name: eval
 on:
-  push:
-    paths: ["elenchos/**", "tests/**", "Makefile", "requirements.txt", ".github/workflows/eval.yml"]
   workflow_dispatch:
     inputs:
       limit:
@@ -12,6 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
+      PYTHONUNBUFFERED: "1"
       ELENCHOS_LIMIT_ARTICLES: ${{ github.event.inputs.limit || vars.ELENCHOS_LIMIT_ARTICLES || '0' }}
     steps:
       - uses: actions/checkout@v4
