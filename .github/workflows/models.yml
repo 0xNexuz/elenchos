@@ -1,0 +1,26 @@
+name: models
+on: workflow_dispatch
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cheapest OpenRouter chat models with >=32k context
+        run: |
+          curl -s https://openrouter.ai/api/v1/models | python3 -c "
+          import json,sys
+          m=json.load(sys.stdin)['data']; rows=[]
+          for x in m:
+              p=x.get('pricing',{})
+              try: i=float(p.get('prompt',0))*1e6; o=float(p.get('completion',0))*1e6
+              except Exception: continue
+              if x.get('context_length',0)>=32000 and 'text' in (x.get('architecture',{}).get('output_modalities') or ['text']):
+                  rows.append((i,o,x['id'],x.get('context_length'),x.get('created',0)))
+          rows.sort()
+          print(len(m),'models')
+          for r in rows[:70]: print(f'{r[0]:8.3f} {r[1]:8.3f}  {r[2]:55s} ctx={r[3]} created={r[4]}')
+          "
+      - name: Key check
+        env: { OPENROUTER_API_KEY: "${{ secrets.OPENROUTER_API_KEY }}" }
+        run: |
+          [ -n "$OPENROUTER_API_KEY" ] && echo "secret present" || echo "secret MISSING"
+          curl -s https://openrouter.ai/api/v1/key -H "Authorization: Bearer $OPENROUTER_API_KEY" | python3 -c "import json,sys; d=json.load(sys.stdin).get('data',{}); print({k:d.get(k) for k in ('limit','limit_remaining','usage','is_free_tier')})"
