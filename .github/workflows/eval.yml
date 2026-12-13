@@ -33,7 +33,7 @@ jobs:
           path: .hydradb
           key: hydradb-store-${{ hashFiles('elenchos/ingest.py', 'elenchos/data.py', 'requirements.txt') }}-${{ env.ELENCHOS_LIMIT_ARTICLES }}
       - run: make hydradb
-      - run: docker image inspect ghcr.io/hydra-db/hydradb:latest --format 'HydraDB image {{index .RepoDigests 0}}'
+      - run: docker inspect hydradb --format 'HydraDB image {{.Image}} {{.Config.Image}}'
       - run: make ingest
       - name: Stop HydraDB so the store can be cached, then start it again from the same store
         if: steps.store.outputs.cache-hit != 'true'
@@ -46,7 +46,6 @@ jobs:
       - if: steps.store.outputs.cache-hit != 'true'
         run: make hydradb
       - run: make eval
-      - run: make answers
         env: { OPENROUTER_API_KEY: "${{ secrets.OPENROUTER_API_KEY }}" }
       - if: always()
         run: docker logs hydradb 2>&1 | grep -v AllVertexScan | tail -20

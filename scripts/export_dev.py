@@ -17,5 +17,5 @@ json.dump(slim, open(f"{out}/graph.json", "w")); g.close()
 emb = Embedder()
 np.save(f"{out}/E_plain.npy", emb.encode([c["text"] for c in chunks], "plain").astype(np.float16))
 np.save(f"{out}/E_meta.npy", emb.encode([data.chunk_with_metadata(corpus, c) for c in chunks], "meta").astype(np.float16))
-np.save(f"{out}/E_query.npy", emb.encode_queries([q["query"] for q in queries]).astype(np.float16))
-json.dump(corpus, open(f"{out}/corpus.json", "w")); json.dump(queries, open(f"{out}/MultiHopRAG.json", "w"))
+np.save(f"{out}/E_query.npy", emb.encode_queries([q["query"] for q in queries if not data.is_held_out(q)]).astype(np.float16))
+json.dump(corpus, open(f"{out}/corpus.json", "w")); json.dump([q for q in queries if not data.is_held_out(q)], open(f"{out}/MultiHopRAG.json", "w"))  # tuning split only

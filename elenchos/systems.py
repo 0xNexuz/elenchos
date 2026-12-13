@@ -17,15 +17,15 @@ def hybrid(dense_row, bm_row, **_):
     return [int(c) for c in np.argsort(-rrf(dense_row, bm_row))[:K]]
 
 
-def graph(bm_row, clause_rows, plan, chunk_publisher, lam=2.0, **_):
-    """Graph retrieval: each (publisher, clause) pair from the plan ranks only that publisher's passages
-    (Publisher -PUBLISHED-> Article -> passages) by the clause, backed off to the whole question."""
+def graph(bm_row, clause_rows, plan, chunk_article, lam=2.0, **_):
+    """Graph retrieval. Each plan step carries the article ids HydraDB returned for that publisher (and date);
+    only passages of those articles are ranked for the step, by its clause backed off to the whole question."""
     full = bm_row / (bm_row.max() + 1e-9)
     if not plan:
         return [int(c) for c in np.argsort(-full)[:K]]
     per = []
-    for (pub, _), row in zip(plan, clause_rows):
-        idx = np.flatnonzero(chunk_publisher == pub)
+    for step, row in zip(plan, clause_rows):
+        idx = np.flatnonzero(np.isin(chunk_article, list(step["articles"])))
         s = row[idx] / (row[idx].max() + 1e-9) + lam * full[idx]
         per.append([int(c) for c in idx[np.argsort(-s)][:K]])
     out = []

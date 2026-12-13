@@ -26,7 +26,7 @@ input{flex:1;min-width:220px}button{cursor:pointer}button:focus-visible,select:f
 details{border-top:1px solid var(--line);padding:6px 0;font:14px/1.45 system-ui,sans-serif}summary{cursor:pointer}
 details p{margin:6px 0;color:var(--mute)}a{color:var(--acc)}.pager{display:flex;gap:8px;align-items:center;font:14px system-ui,sans-serif}
 </style></head><body><header>
-<h1>Elenchos</h1><p class="lede">Cross-examine the news. Each question names its publishers; the graph in HydraDB (built from the article text by SelfGraph) decides which articles are in play, and every answer shows its path and its sources. Below are all __N__ held-out MultiHop-RAG questions, answered by the graph system and by vector RAG with the same LLM.</p>
+<h1>Elenchos</h1><p class="lede">Cross-examine the news. Each question names its publishers; their PUBLISHED edges in HydraDB (written through SelfGraph) decide which articles are in play, and every answer shows its path and its sources. This page is a record of one evaluation run, not a live app. Below are all __N__ held-out MultiHop-RAG questions, answered by the graph system and by vector RAG with the same LLM.</p>
 <div class="stats" id="stats"></div>
 <div class="controls"><input id="search" type="search" placeholder="Filter questions" aria-label="Filter questions">
 <select id="type" aria-label="Question type"><option value="">All types</option></select>
@@ -41,8 +41,8 @@ D.stats.forEach(s=>{st.insertAdjacentHTML('beforeend',`<div class="stat"><b>${es
 const ty=document.getElementById('type');[...new Set(D.items.map(i=>i.t))].forEach(t=>ty.insertAdjacentHTML('beforeend',`<option>${esc(t)}</option>`));
 function sys(it,k,label){const a=it[k];const pass=a.c.map((ci,n)=>{const c=D.chunks[ci];const ar=D.articles[c[0]];
  return `<details><summary>[${n+1}] ${esc(ar[0])} · ${esc(ar[1])}</summary><p>${esc(c[1])}</p><p><a href="${esc(ar[2])}" rel="noopener">${esc(ar[2])}</a> · ${esc(ar[3])}</p></details>`}).join('');
- let path='';if(k==='g'){const pl=it.plan.map(p=>`<code>${esc(p[0])}</code> → its articles → passages matching “${esc(p[1].slice(0,90))}${p[1].length>90?'…':''}”`).join('<br>');
-  const br=a.b.length?('<br>Shared across the retrieved articles: '+a.b.map(esc).join(', ')):'';path=`<div class="path">${pl||'No publisher named: ranked over all articles'}${br}</div>`}
+ let path='';if(k==='g'){const pl=it.plan.map(p=>`<code>${esc(p[0])}</code> → PUBLISHED → ${p[1]} article${p[1]==1?'':'s'}${p[2]?' dated '+esc(p[2]):''} → passages`).join('<br>');
+  const br=a.b.length?('<br>Shared across the retrieved articles: '+a.b.map(esc).join(', ')):'';path=`<div class="path">${pl||'No publisher named in the question: ranked over all articles'}${br}</div>`}
  return `<div class="sys"><h3>${label}</h3><p class="ans ${a.ok?'ok':'bad'}">${esc(a.p||'(no answer)')} ${a.ok?'✓':'✗'}</p>${path}${pass}</div>`}
 function render(){const el=document.getElementById('list');const slice=rows.slice(page*PER,(page+1)*PER);
  el.innerHTML=slice.map(it=>`<article class="q"><div class="meta">${esc(it.t)} · gold answer: <b>${esc(it.a)}</b></div><h2>${esc(it.q)}</h2><div class="cols">${sys(it,'g','Graph (HydraDB + SelfGraph)')}${sys(it,'v','Vector RAG')}</div></article>`).join('')||'<p>No questions match.</p>';
@@ -67,7 +67,7 @@ def main():
     for it in ctx:
         if ("graph", it["query"]) not in pred:
             continue
-        row = {"q": it["query"], "a": it["answer"], "t": it["question_type"], "plan": [[p["publisher"], p["clause"]] for p in it["plan"]]}
+        row = {"q": it["query"], "a": it["answer"], "t": it["question_type"], "plan": [[p["publisher"], p.get("articles", 0), ", ".join(p.get("date", []))] for p in it["plan"]]}
         for key, name in (("g", "graph"), ("v", "vector_rag")):
             ids = []
             for c in it["contexts"][name]:
@@ -80,8 +80,10 @@ def main():
             row[key] = {"p": p["pred"], "ok": p["correct"], "c": ids, "b": [b["name"] for b in it["bridges"][name]]}
         items.append(row)
     g, v = summ["systems"]["graph"], summ["systems"]["vector_rag"]
+    b = summ["systems"].get("bm25")
+    also = f"; BM25 keyword search scores {100 * b['accuracy']:.1f}%" if b else ""
     rg, rv = ret["test"]["graph"]["all"], ret["test"]["vector_rag"]["all"]
-    stats = [[f"{100 * g['accuracy']:.1f}% vs {100 * v['accuracy']:.1f}%", f"Answer accuracy, graph vs vector RAG ({summ['questions']} held-out questions, {summ['model']})"],
+    stats = [[f"{100 * g['accuracy']:.1f}% vs {100 * v['accuracy']:.1f}%", f"Answer accuracy, graph vs vector RAG ({summ['questions']} held-out questions, {summ['model']}){also}"],
              [f"{100 * rg['all_evidence@10']:.1f}% vs {100 * rv['all_evidence@10']:.1f}%", "Questions with every piece of evidence in the top 10"],
              [f"${g['cost_usd_per_question']:.5f} vs ${v['cost_usd_per_question']:.5f}", "LLM cost per question"],
              [f"{g['llm_latency_s_mean']:.2f}s vs {v['llm_latency_s_mean']:.2f}s", "Mean LLM latency per question"]]

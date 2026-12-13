@@ -1,8 +1,9 @@
 SHELL := /bin/bash
-HYDRADB_IMAGE ?= ghcr.io/hydra-db/hydradb:latest
+# Pinned to the image every published number was produced with.
+HYDRADB_IMAGE ?= ghcr.io/hydra-db/hydradb@sha256:6edb164cfe06015443bbc67003c68ee5e04e42b2d4f088779867ff1654b9bc0b
 PY ?= python
 
-.PHONY: install hydradb hydradb-down test ingest eval answers site ask
+.PHONY: install hydradb hydradb-down test ingest eval answers retrieval site ask
 
 install:
 	$(PY) -m pip install -q -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
@@ -38,8 +39,15 @@ ingest:
 answers:
 	$(PY) -m elenchos.answer --out results
 
-# Reruns every number: ingest into HydraDB through SelfGraph, tune on the tuning split, report on the held-out split.
+# Reruns every number: ingest into HydraDB through SelfGraph, tune on the tuning split, report retrieval on the
+# held-out split, then answer accuracy, cost and latency per question. The answer stage needs OPENROUTER_API_KEY.
 eval:
+	HYDRADB_TOKEN_FILE=.hydradb/auth-token $(PY) -m elenchos.evalrun --out results
+	@if [ -n "$$OPENROUTER_API_KEY" ]; then $(PY) -m elenchos.answer --out results; \
+	else echo "OPENROUTER_API_KEY is not set: retrieval numbers were rerun, answer accuracy/cost/latency were NOT. Set the key and run make eval again."; exit 1; fi
+
+# Retrieval numbers only (no LLM, no key needed).
+retrieval:
 	HYDRADB_TOKEN_FILE=.hydradb/auth-token $(PY) -m elenchos.evalrun --out results
 
 # Static explorer of the held-out results (every answer, path and passage is real run output).

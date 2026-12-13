@@ -6,6 +6,7 @@ import argparse, concurrent.futures as cf, json, os, re, time, urllib.request
 
 MODEL = os.environ.get("ELENCHOS_LLM", "deepseek/deepseek-v4-flash-0731")  # dated snapshot, pinned for reruns
 URL = "https://openrouter.ai/api/v1/chat/completions"
+MAX_TOKENS = int(os.environ.get("ELENCHOS_MAX_TOKENS", "1500"))  # room for a reasoning model to think and still answer
 SYSTEM = ("You answer questions using only the news passages provided. Reply with the answer only: a name, a short phrase, "
           "or Yes/No. If the passages do not contain enough information to answer, reply exactly: Insufficient information.")
 
@@ -16,23 +17,28 @@ def prompt(item, system_name):
 
 
 def call(messages, retries=4):
-    body = json.dumps({"model": MODEL, "messages": messages, "temperature": 0, "max_tokens": 400, "usage": {"include": True}}).encode()
-    err = None
+    """One chat completion. A reply that comes back empty (the model spent its budget on reasoning) is retried with a
+    larger budget; if it is still empty it is returned empty and counted under "blank", never hidden."""
+    err, budget = None, MAX_TOKENS
     for attempt in range(retries):
         try:
+            body = json.dumps({"model": MODEL, "messages": messages, "temperature": 0, "max_tokens": budget, "usage": {"include": True}}).encode()
             req = urllib.request.Request(URL, data=body, headers={"Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}", "Content-Type": "application/json",
                                                                   "X-Title": "elenchos"})
             t = time.perf_counter()
-            with urllib.request.urlopen(req, timeout=120) as r:
+            with urllib.request.urlopen(req, timeout=180) as r:
                 d = json.load(r)
             if "choices" not in d:
                 raise RuntimeError(str(d)[:300])
-            u = d.get("usage", {})
-            return {"text": (d["choices"][0]["message"].get("content") or "").strip(), "seconds": time.perf_counter() - t,
-                    "cost_usd": float(u.get("cost") or 0.0), "prompt_tokens": u.get("prompt_tokens", 0), "completion_tokens": u.get("completion_tokens", 0)}
+            u = d.get("usage", {}); ch = d["choices"][0]
+            out = {"text": (ch["message"].get("content") or "").strip(), "seconds": time.perf_counter() - t, "finish": ch.get("finish_reason"),
+                   "cost_usd": float(u.get("cost") or 0.0), "prompt_tokens": u.get("prompt_tokens", 0), "completion_tokens": u.get("completion_tokens", 0), "attempts": attempt + 1}
+            if out["text"] or attempt == retries - 1:
+                return out
+            budget *= 3; err = RuntimeError(f"empty reply, finish_reason={out['finish']}")
         except Exception as e:  # retry transient failures, then record the miss honestly
             err = e; time.sleep(2 ** attempt)
-    return {"text": "", "seconds": 0.0, "cost_usd": 0.0, "prompt_tokens": 0, "completion_tokens": 0, "error": str(err)[:200]}
+    return {"text": "", "seconds": 0.0, "cost_usd": 0.0, "prompt_tokens": 0, "completion_tokens": 0, "finish": None, "attempts": retries, "error": str(err)[:200]}
 
 
 def norm(s):
@@ -70,7 +76,8 @@ def main():
             idx = [i for i, it in enumerate(items) if it["question_type"] == t]
             by[t] = {"accuracy": round(sum(ok[i] for i in idx) / len(idx), 4), "n": len(idx)}
         lat = sorted(r["seconds"] for r in res)
-        out["systems"][name] = {"accuracy": round(sum(ok) / len(ok), 4), "by_type": by, "errors": sum(1 for r in res if r.get("error")),
+        out["systems"][name] = {"accuracy": round(sum(ok) / len(ok), 4), "by_type": by, "errors": sum(1 for r in res if r.get("error")), "blank": sum(1 for r in res if not r["text"]),
+                                "retried": sum(1 for r in res if r.get("attempts", 1) > 1), "completion_tokens_mean": round(sum(r["completion_tokens"] for r in res) / len(res)),
                                 "cost_usd_per_question": round(sum(r["cost_usd"] for r in res) / len(res), 6), "cost_usd_total": round(sum(r["cost_usd"] for r in res), 4),
                                 "llm_latency_s_mean": round(sum(lat) / len(lat), 3), "llm_latency_s_p95": round(lat[int(0.95 * (len(lat) - 1))], 3),
                                 "prompt_tokens_mean": round(sum(r["prompt_tokens"] for r in res) / len(res))}

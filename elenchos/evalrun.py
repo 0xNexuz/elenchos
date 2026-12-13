@@ -20,10 +20,10 @@ def run(split_name, corpus, queries, chunks, emb, bm_meta, E_meta, gi, lam):
     Eq = emb.encode_queries(qt); embed_s = emb.seconds_per_query(qt)
     Dm = Eq @ E_meta.T
     t = time.perf_counter(); Bm = bm_meta.scores(qt); bm_s = (time.perf_counter() - t) / len(qt)
-    chunk_publisher = np.array([corpus[c["a"]]["source"] for c in chunks])
+    chunk_article = np.array([c["a"] for c in chunks])
     t = time.perf_counter()
-    plans = [[(p, cl) for p, cl in gi.plan(q) if gi.articles_of(p)] for q in qt]
-    flat = [cl for pl in plans for _, cl in pl]
+    plans = [gi.plan(q) for q in qt]
+    flat = [st["clause"] for pl in plans for st in pl]
     C = bm_meta.scores(flat) if flat else np.zeros((0, len(chunks)))
     offs = np.cumsum([0] + [len(pl) for pl in plans])
     plan_s = (time.perf_counter() - t) / len(qt)
@@ -33,7 +33,7 @@ def run(split_name, corpus, queries, chunks, emb, bm_meta, E_meta, gi, lam):
     sysf["bm25"] = lambda i: systems.bm25(Bm[i])
     sysf["hybrid_rag"] = lambda i: systems.hybrid(Dm[i], Bm[i])
     for l in lams:
-        sysf[f"graph(lam={l})"] = (lambda l: lambda i: systems.graph(Bm[i], C[offs[i]:offs[i + 1]], plans[i], chunk_publisher, lam=l))(l)
+        sysf[f"graph(lam={l})"] = (lambda l: lambda i: systems.graph(Bm[i], C[offs[i]:offs[i + 1]], plans[i], chunk_article, lam=l))(l)
     res, ranked = {}, {}
     for name, f in sysf.items():
         rows = collections.defaultdict(list); ranked[name] = []
@@ -45,7 +45,7 @@ def run(split_name, corpus, queries, chunks, emb, bm_meta, E_meta, gi, lam):
             rows["all"].append(m); rows[q["question_type"]].append(m)
         res[name] = {g: mean_rows(v) for g, v in rows.items()}
     extra = {"retrieval_latency_ms_per_question": {"vector_rag": round(1000 * embed_s, 2), "bm25": round(1000 * bm_s, 2), "graph": round(1000 * (bm_s + plan_s), 2)},
-             "questions_naming_a_publisher": sum(1 for p in plans if p), "questions": len(Q)}
+             "questions_naming_a_publisher": sum(1 for p in plans if p), "questions_with_a_date_hop": sum(1 for p in plans if any(st["date"] for st in p)), "questions": len(Q)}
     return res, extra, {"queries": Q, "ranked": ranked, "plans": plans}
 
 
@@ -86,7 +86,7 @@ def main():
            "tune": tune, "tune_extra": tune_extra, "test": test, "test_extra": test_extra, "seconds": round(time.time() - t0)}
     json.dump(out, open(os.path.join(a.out, "retrieval.json"), "w"), indent=1)
     ctx = [{"query": q["query"], "answer": q["answer"], "question_type": q["question_type"],
-            "plan": [{"publisher": p, "clause": cl} for p, cl in detail["plans"][i]],
+            "plan": [{"publisher": st["publisher"], "clause": st["clause"], "articles": len(st["articles"]), "date": st["date"]} for st in detail["plans"][i]],
             "bridges": {name: gi.bridges(detail["ranked"][name][i]) for name in ("vector_rag", "graph")},
             "contexts": {name: [{"chunk": c, "article": chunks[c]["a"], "source": corpus[chunks[c]["a"]]["source"], "title": corpus[chunks[c]["a"]]["title"],
                                  "published_at": corpus[chunks[c]["a"]].get("published_at", ""), "url": corpus[chunks[c]["a"]]["url"], "text": chunks[c]["text"]}

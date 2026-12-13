@@ -19,14 +19,15 @@ def main():
         gi = GraphIndex(g, corpus, chunks)
     finally:
         g.close()
-    plan = [(p, cl) for p, cl in gi.plan(q) if gi.articles_of(p)]
-    rows = bm.scores([q] + [cl for _, cl in plan])
-    ranked = systems.graph(rows[0], rows[1:], plan, np.array([corpus[c["a"]]["source"] for c in chunks]))
+    plan = gi.plan(q)
+    rows = bm.scores([q] + [st["clause"] for st in plan])
+    ranked = systems.graph(rows[0], rows[1:], plan, np.array([c["a"] for c in chunks]))
     ctx = [{"source": corpus[chunks[c]["a"]]["source"], "title": corpus[chunks[c]["a"]]["title"], "published_at": corpus[chunks[c]["a"]].get("published_at", ""),
             "url": corpus[chunks[c]["a"]]["url"], "text": chunks[c]["text"]} for c in ranked]
     print("PATH")
-    for p, cl in plan:
-        print(f"  ({p}) -[PUBLISHED]-> {len(gi.articles_of(p))} articles -> passages matching: {cl.strip()[:100]}")
+    for st in plan:
+        when = f" published {', '.join(st['date'])}" if st["date"] else ""
+        print(f"  ({st['publisher']}) -[PUBLISHED]-> {len(st['articles'])} articles{when} -> passages matching: {st['clause'].strip()[:100]}")
     if not plan:
         print("  no publisher named; ranked over all articles")
     for b in gi.bridges(ranked):

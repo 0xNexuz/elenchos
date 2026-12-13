@@ -1,9 +1,11 @@
 """Graph traversal over what SelfGraph wrote to HydraDB."""
-import collections, re, time
+import collections, datetime, re, time
 
 from .ingest import article_id, publisher_id, slug
 
 
+MONTHS = {m: i + 1 for i, m in enumerate("january february march april may june july august september october november december".split())}
+DATE = re.compile(r"\b(" + "|".join(MONTHS) + r")\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})", re.I)
 BRIDGE_TYPES = ("Person", "Organization", "Product", "Work", "Event", "Place", "Facility", "Law", "Group")
 
 
@@ -17,6 +19,7 @@ class GraphIndex:
         t0 = time.time()
         self.corpus, self.chunks = corpus, chunks
         self.pub_articles = collections.defaultdict(set)
+        self.article_date = {}
         self.art_entities = collections.defaultdict(set)
         self.entity = {}
         # Typed neighbour reads: one per publisher and one per article (about 0.1 s each on the full graph).
@@ -25,6 +28,10 @@ class GraphIndex:
         for p in sorted({a["source"] for a in corpus}):
             for n in graph.neighbors(publisher_id(p), depth=1, direction="out", types=["PUBLISHED"], limit=1000).neighbors:
                 self._edge(publisher_id(p), "PUBLISHED", n.entity.id)
+                m = re.fullmatch(r"article:a(\d+)", n.entity.id)
+                when = str((getattr(n.entity, "properties", None) or {}).get("published_at") or "")[:10]
+                if m and when:
+                    self.article_date[int(m.group(1))] = when
         for i in sorted({i for arts in self.pub_articles.values() for i in arts}):
             for n in graph.neighbors(article_id(i), depth=1, direction="out", types=["MENTIONS"], limit=1000).neighbors:
                 self.entity[n.entity.id] = {"name": n.entity.name, "type": n.entity.type, "aliases": list(n.entity.aliases)}
@@ -46,7 +53,7 @@ class GraphIndex:
             self.chunk_entities.append(found)
         self.stats = {"load_mode": self.load_mode, "load_seconds": round(time.time() - t0, 1), "publishers": len(self.pub_articles),
                       "articles_with_entities": len(self.art_entities), "entities": len(self.ent_articles),
-                      "published_edges": sum(len(v) for v in self.pub_articles.values()), "mention_edges": sum(len(v) for v in self.art_entities.values())}
+                      "published_edges": sum(len(v) for v in self.pub_articles.values()), "articles_with_date": len(self.article_date), "mention_edges": sum(len(v) for v in self.art_entities.values())}
 
     def _edge(self, f, t, to):
         if t == "PUBLISHED":
@@ -62,8 +69,12 @@ class GraphIndex:
         return self.pub_articles.get(publisher_id(publisher), set())
 
     def plan(self, query):
-        """Split the question at each publisher it names: [(publisher, clause)]. The clause runs from that mention to the next."""
-        low, mask, ms = query.lower(), list(query.lower()), []
+        """Turn the question into graph hops: one (publisher, clause, articles) step per publisher it names.
+
+        The clause runs from that publisher's mention to the next one. The articles are that publisher's PUBLISHED
+        neighbours in HydraDB, narrowed to the publication date when the clause states one (Article.published_at).
+        """
+        mask, ms = list(query.lower()), []
         for p in self.publishers:
             pl, st = p.lower(), 0
             while True:
@@ -72,19 +83,29 @@ class GraphIndex:
                     break
                 ms.append((j, j + len(pl), p)); mask[j:j + len(pl)] = " " * len(pl); st = j + len(pl)
         ms.sort()
-        out = []
+        steps = []
         for k, (s, e, p) in enumerate(ms):
-            lo = 0 if k == 0 else s
-            hi = len(query) if k == len(ms) - 1 else ms[k + 1][0]
-            out.append((p, query[lo:hi]))
-        return out
+            arts = self.articles_of(p)
+            if not arts:
+                continue
+            clause = query[(0 if k == 0 else s):(len(query) if k == len(ms) - 1 else ms[k + 1][0])]
+            days = {f"{int(y):04d}-{MONTHS[m.lower()]:02d}-{int(d):02d}" for m, d, y in DATE.findall(clause)}
+            dated = {a for a in arts if self.article_date.get(a) in days} if days else set()
+            steps.append({"publisher": p, "clause": clause, "articles": dated or arts, "date": sorted(days) if dated else []})
+        return steps
 
     def bridges(self, chunk_ids, top=5):
         """Entities named in retrieved passages from two or more different articles: how the evidence connects."""
-        arts = collections.defaultdict(set)
+        arts, label = collections.defaultdict(set), {}
         for c in chunk_ids:
             for e in self.chunk_entities[c]:
-                arts[e].add(self.chunks[c]["a"])
-        cand = [(len(a), -len(self.ent_articles[e]), e) for e, a in arts.items() if len(a) >= 2 and self.entity[e]["type"] in BRIDGE_TYPES and len(self.entity[e]["name"]) > 3]
-        cand.sort(reverse=True)
-        return [{"id": e, "name": self.entity[e]["name"], "type": self.entity[e]["type"], "articles": sorted(arts[e])} for _, _, e in cand[:top]]
+                info = self.entity[e]
+                if info["type"] not in BRIDGE_TYPES:
+                    continue
+                name = re.sub(r"['’]s$", "", info["name"].strip(" .,'’\""))
+                key = name.lower()
+                if len(key) > 3:
+                    arts[key].add(self.chunks[c]["a"]); label.setdefault(key, (name, info["type"]))
+        keys = sorted((k for k, a in arts.items() if len(a) >= 2), key=lambda k: (-len(arts[k]), k))
+        keys = [k for k in keys if not any(k != o and k in o and arts[k] <= arts[o] for o in keys)]  # "altman" under "sam altman"
+        return [{"name": label[k][0], "type": label[k][1], "articles": sorted(arts[k])} for k in keys[:top]]
