@@ -1,4 +1,4 @@
-"""Answer stage on the held-out split: same LLM, same prompt, same top-10 budget for vector RAG and for the graph system.
+"""Answer stage on the held-out split: same LLM, same prompt, same top-10 budget for vector RAG, BM25 and the graph system.
 
 Reports accuracy, cost per question (as billed by OpenRouter) and latency per question.
 """
@@ -61,7 +61,7 @@ def main():
         items = items[:limit]
     out = {"model": MODEL, "questions": len(items), "systems": {}}
     rows = []
-    for name in ("vector_rag", "graph"):
+    for name in [n for n in ("vector_rag", "bm25", "graph") if n in items[0]["contexts"]]:
         with cf.ThreadPoolExecutor(a.workers) as ex:
             res = list(ex.map(lambda it: call([{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt(it, name)}]), items))
         ok = [correct(r["text"], it["answer"]) for r, it in zip(res, items)]

@@ -90,7 +90,7 @@ def main():
             "bridges": {name: gi.bridges(detail["ranked"][name][i]) for name in ("vector_rag", "graph")},
             "contexts": {name: [{"chunk": c, "article": chunks[c]["a"], "source": corpus[chunks[c]["a"]]["source"], "title": corpus[chunks[c]["a"]]["title"],
                                  "published_at": corpus[chunks[c]["a"]].get("published_at", ""), "url": corpus[chunks[c]["a"]]["url"], "text": chunks[c]["text"]}
-                                for c in detail["ranked"][name][i]] for name in ("vector_rag", "graph")}}
+                                for c in detail["ranked"][name][i]] for name in ("vector_rag", "bm25", "graph")}}
            for i, q in enumerate(detail["queries"])]
     json.dump(ctx, open(os.path.join(a.out, "contexts_test.json"), "w"))
     print("extra:", test_extra)

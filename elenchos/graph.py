@@ -8,10 +8,9 @@ BRIDGE_TYPES = ("Person", "Organization", "Product", "Work", "Event", "Place", "
 
 
 class GraphIndex:
-    """The graph, read back out of HydraDB once at startup (SelfGraph export_facts), then traversed in memory.
+    """The Publisher -PUBLISHED-> Article -MENTIONS-> Entity edges, read out of HydraDB through SelfGraph at startup.
 
-    Per-question store round trips cost ~350 ms each on a 40-article graph and grew with graph size, so the
-    traversal (Publisher -PUBLISHED-> Article -MENTIONS-> Entity) runs on this in-memory copy of what HydraDB holds.
+    The evaluation asks thousands of questions, so the edges are read once and reused rather than re-read per question.
     """
 
     def __init__(self, graph, corpus, chunks, log=print):
@@ -20,23 +19,16 @@ class GraphIndex:
         self.pub_articles = collections.defaultdict(set)
         self.art_entities = collections.defaultdict(set)
         self.entity = {}
-        try:
-            facts = graph.export_facts()
-            self.load_mode = "export_facts"
-            for e in facts["entities"]:
-                self.entity[e["id"]] = {"name": e.get("name", ""), "type": e.get("type", ""), "aliases": e.get("aliases", [])}
-            for r in facts["relations"]:
-                self._edge(r["from_entity"], r["type"], r["to_entity"])
-        except Exception as exc:  # fall back to typed neighbour reads; still HydraDB, just slower
-            log(f"export_facts failed ({type(exc).__name__}: {str(exc)[:120]}); reading neighbours instead")
-            self.load_mode = "neighbors"
-            for p in sorted({a["source"] for a in corpus}):
-                for n in graph.neighbors(publisher_id(p), depth=1, direction="out", types=["PUBLISHED"], limit=1000).neighbors:
-                    self._edge(publisher_id(p), "PUBLISHED", n.entity.id)
-            for i in range(len(corpus)):
-                for n in graph.neighbors(article_id(i), depth=1, direction="out", types=["MENTIONS"], limit=1000).neighbors:
-                    self.entity[n.entity.id] = {"name": n.entity.name, "type": n.entity.type, "aliases": list(n.entity.aliases)}
-                    self._edge(article_id(i), "MENTIONS", n.entity.id)
+        # Typed neighbour reads: one per publisher and one per article (about 0.1 s each on the full graph).
+        # SelfGraph's export_facts returns the same edges but took 44 minutes on HydraDB at this size.
+        self.load_mode = "neighbors"
+        for p in sorted({a["source"] for a in corpus}):
+            for n in graph.neighbors(publisher_id(p), depth=1, direction="out", types=["PUBLISHED"], limit=1000).neighbors:
+                self._edge(publisher_id(p), "PUBLISHED", n.entity.id)
+        for i in sorted({i for arts in self.pub_articles.values() for i in arts}):
+            for n in graph.neighbors(article_id(i), depth=1, direction="out", types=["MENTIONS"], limit=1000).neighbors:
+                self.entity[n.entity.id] = {"name": n.entity.name, "type": n.entity.type, "aliases": list(n.entity.aliases)}
+                self._edge(article_id(i), "MENTIONS", n.entity.id)
         self.publisher_of_slug = {slug(a["source"]): a["source"] for a in corpus}
         self.publishers = sorted({a["source"] for a in corpus}, key=len, reverse=True)
         self.ent_articles = collections.defaultdict(set)
