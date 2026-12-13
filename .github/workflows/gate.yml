@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.11", cache: pip }
+        with: { python-version: "3.11" }
       - run: pip install -q "sentence-transformers>=3" huggingface_hub scikit-learn scipy numpy --extra-index-url https://download.pytorch.org/whl/cpu
       - run: python eval/gate_multihop.py
       - uses: actions/upload-artifact@v4
