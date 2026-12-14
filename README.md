@@ -4,6 +4,7 @@
 
 Built for *Prove It: the HydraDB Hackathon* (news and intel track). The graph lives in [HydraDB](https://github.com/hydra-db/hydradb); [SelfGraph](https://github.com/hydra-db/selfgraph) turns the article text into that graph.
 
+- **Live app: https://elenchos-zj3l.onrender.com** (HydraDB and the web app in one container on Render's free tier; the first question after idle takes a while to wake)
 - Every number below: [eval run 49246998753](https://github.com/0xNexuz/elenchos/actions/runs/49246998753), commit `bc7ddaf`. Output is in `results/`.
 - Results explorer (the 511 held-out questions, graph and vector RAG side by side; a record of that run): https://0xnexuz.github.io/elenchos/
 
