@@ -7,7 +7,7 @@ import argparse, concurrent.futures as cf, json, os, re, threading, time, urllib
 # Provider: Anthropic when ANTHROPIC_API_KEY is set, otherwise OpenRouter. Same model, prompt and budget for every system.
 PROVIDER = "anthropic" if os.environ.get("ANTHROPIC_API_KEY") else "openrouter"
 MODEL = os.environ.get("ELENCHOS_LLM") or ("claude-haiku-5-5" if PROVIDER == "anthropic" else "deepseek/deepseek-v4-flash-0731")
-MAX_TOKENS = int(os.environ.get("ELENCHOS_MAX_TOKENS", "300" if PROVIDER == "anthropic" else "1500"))
+MAX_TOKENS = int(os.environ.get("ELENCHOS_MAX_TOKENS", "900" if PROVIDER == "anthropic" else "1500"))
 # Anthropic list price for claude-haiku-5-5, USD per million tokens (platform.claude.com/docs/en/about-claude/pricing, Dec 2026).
 PRICE_IN, PRICE_OUT = float(os.environ.get("ELENCHOS_PRICE_IN", "0.10")), float(os.environ.get("ELENCHOS_PRICE_OUT", "0.50"))
 SPEND_CAP_USD = float(os.environ.get("ELENCHOS_SPEND_CAP_USD", "2.0"))  # hard stop for one run
