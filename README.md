@@ -10,7 +10,7 @@ Built for *Prove It: the HydraDB Hackathon* (news and intel track). The graph li
 |---|---|
 | **Use it** | https://elenchos-zj3l.onrender.com (free tier: the first request after idle takes about a minute to wake) |
 | **Headline** | 76.9% answer accuracy on 511 held-out questions. Vector RAG: 52.4%. Keyword search: 68.3%. Same passages, same LLM, same prompt. |
-| **Rerun it** | `benchmark/run.sh` (or `make eval`). Harness guide: [`benchmark/`](benchmark/README.md) |
+| **Rerun it** | `benchmark/run.sh` (or `make eval`; `make baselines` for the two extra baseline rows). Harness guide: [`benchmark/`](benchmark/README.md) |
 | **Evidence** | [eval run 49246998753](https://github.com/0xNexuz/elenchos/actions/runs/49246998753) at commit `bc7ddaf`; its output is in `results/` |
 
 ## What the app does
@@ -37,8 +37,8 @@ Benchmark: [MultiHop-RAG](https://github.com/yixuantt/MultiHop-RAG) (609 news ar
 | System | Answer accuracy | All evidence in top 10 | Evidence recall@10 | LLM cost / question | LLM latency / question |
 |---|---|---|---|---|---|
 | Vector RAG (bge-small, passages with metadata) | 52.4% | 15.9% | 44.3% | $0.00056 | 1.53 s |
-| Vector RAG + the same publisher and date filter | not run | 29.4% | 57.1% | | |
-| Hybrid (vector + BM25) | not run | 28.3% | 57.4% | | |
+| Vector RAG + the same publisher and date filter | 66.5% | 29.4% | 57.1% | $0.00058 | 1.70 s |
+| Hybrid (vector + BM25) | 60.5% | 28.3% | 57.4% | $0.00056 | 1.53 s |
 | BM25 keyword search | 68.3% | 33.3% | 61.9% | $0.00057 | 1.51 s |
 | **Elenchos (graph plan over HydraDB edges)** | **76.9%** | **43.0%** | **71.3%** | $0.00058 | 1.59 s |
 
@@ -51,6 +51,7 @@ Answer accuracy by question type:
 | Temporal | 115 | 35.7% | 52.2% | 63.5% |
 | Null (no answer in corpus) | 58 | 100% | 100% | 100% |
 
+- The hybrid and filtered-vector answer rows come from a later run ([baselines run 49270708851](https://github.com/0xNexuz/elenchos/actions/runs/49270708851), `make baselines`, $0.58) with the same model, prompt and scorer; that run re-derived retrieval and checked it is identical to the reported run. The other three rows were not rerun.
 - No call failed and no answer was blank in this run. The whole answer stage (1,533 calls) cost $0.87.
 - Cost is tokens times Anthropic's list price for the model ($0.10 per million input, $0.50 per million output), not an invoice.
 - Retrieval latency, measured two ways. In the eval, the graph is read from HydraDB once at startup (27 s for all edges), after which planning and BM25 scoring take 0.5 ms per question; vector RAG spends 26.7 ms embedding each question. That 0.5 ms does not include any HydraDB read. In the live app every question reads HydraDB again: about 0.4 to 0.6 s per question once warm, and up to 6.4 s on an instance that has just woken, on Render's free CPU. The live figure is the honest per-question cost of the graph.
@@ -63,7 +64,7 @@ An earlier run with a different model (`deepseek/deepseek-v4-flash-0731`) report
 
 ## Read these before trusting the tables
 
-- **The margin over the rule's baseline is 24.5 points of answer accuracy; over keyword search it is 8.6.** Vector RAG is the weakest system here.
+- **The margin over the rule's baseline is 24.5 points of answer accuracy. Over the strongest baseline we ran (keyword search) it is 8.6, and over vector RAG given the same publisher and date filter it is 10.4.** Plain vector RAG is the weakest system here.
 - **A metadata filter gets a vector index part of the way.** Vector RAG with the same publisher and date filter goes from 15.9% to 29.4% on retrieval. It still trails plain BM25. The remaining gap to 43.0% is BM25 scoring plus splitting the question at each publisher.
 - **The edges that matter are simple.** `Publisher -PUBLISHED-> Article` and the article's publication date. They are written to HydraDB through `SelfGraph.insert.facts` from the corpus metadata; SelfGraph did not extract them from text. Ranking uses the article sets read back from HydraDB, so the system cannot run without the graph, but a table keyed by publisher would return the same sets.
 - **SelfGraph's text extraction does not drive ranking.** It produced 29,444 entities and 6,534 relations between them (spaCy tier), plus our 55,820 `Article -MENTIONS-> Entity` links. We tried four ways to use them for retrieval (entity boost, cross-publisher bridging, shared-entity join, seeded entity search). Each made tuning-split retrieval worse, so they are off. The entities are used only to list what the retrieved articles have in common.

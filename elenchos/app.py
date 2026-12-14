@@ -21,7 +21,7 @@ DAILY_CAP_USD = float(os.environ.get("ELENCHOS_DAILY_CAP_USD", "0.50"))
 PER_MINUTE = int(os.environ.get("ELENCHOS_PER_MINUTE", "6"))
 LAM = float(os.environ.get("ELENCHOS_LAM", "4.0"))  # the value make eval chose on the tuning split (results/retrieval.json: chosen_lam)
 EXAMPLE_ENTITIES = ["Sam Bankman-Fried", "OpenAI", "Sam Altman", "Taylor Swift", "Epic Games", "Caroline Ellison", "Binance", "Elon Musk"]
-S = {"ready": False, "error": None, "stage": "starting", "spent": collections.defaultdict(float), "hits": collections.defaultdict(list), "lock": threading.Lock()}
+S = {"ready": False, "error": None, "stage": "starting", "spent": collections.defaultdict(float), "hits": collections.defaultdict(list), "reads": collections.defaultdict(list), "lock": threading.Lock()}
 
 
 def boot():
@@ -65,11 +65,12 @@ async def examples(request):
 
 
 def _limited(request):
+    """Trace and connect have their own, looser budget so browsing does not use up a visitor's questions."""
     ip = (request.headers.get("x-forwarded-for") or request.client.host or "?").split(",")[0].strip()
-    now = time.time(); S["hits"][ip] = [t for t in S["hits"][ip] if now - t < 60]
-    if len(S["hits"][ip]) >= PER_MINUTE * 3:
+    now = time.time(); S["reads"][ip] = [t for t in S["reads"][ip] if now - t < 60]
+    if len(S["reads"][ip]) >= PER_MINUTE * 5:
         return True
-    S["hits"][ip].append(now)
+    S["reads"][ip].append(now)
     return False
 
 

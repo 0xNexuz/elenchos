@@ -23,6 +23,10 @@ Needs Docker and Python 3.11. A cold run takes over an hour (46 minutes of inges
 | Answers | `elenchos/answer.py` | Same model and prompt over those passages for vector RAG, BM25 and the graph system; writes accuracy, cost and latency to `results/answers.json` |
 | Check | `benchmark/check.py` | Retrieval must match `reported.json` exactly; answer accuracy within 3 points (the model takes no temperature setting) |
 
+## Extra baselines
+
+`make baselines` sends hybrid (vector + BM25) and vector RAG with the same publisher and date filter through the same answer stage and writes `results_extra/`. It re-derives retrieval first; the CI workflow fails if that differs from `results/retrieval.json`. Output of the run we report is in `results/answers_extra.json`.
+
 ## The split
 
 MultiHop-RAG ships no official test split. A question is held out when `sha256(question) % 5 == 0`: 511 of 2,556. The rule was committed before any tuning, `tests/test_pipeline.py` pins it, and every run prints the fingerprint of the held-out set (`6cd528478a0cb3c6…`), which `check.py` compares.
