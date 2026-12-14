@@ -40,7 +40,7 @@ Same LLM (`deepseek/deepseek-v4-flash-0731` via OpenRouter, temperature 0), same
 
 These three accuracy figures are understated and out of date, and should be read as provisional:
 
-- **About a quarter of the answers in that run were blank** (graph 127 of 511, BM25 133, vector 128) and were scored wrong. The model spent its 400-token budget on reasoning and returned nothing. On the 255 questions where all three systems answered, accuracy was 92.6% (Elenchos), 87.8% (BM25) and 75.3% (vector RAG).
+- **About a quarter of the answers in that run were blank** (graph 127 of 511, BM25 133, vector 128) and were scored wrong. The model spent its 400-token budget on reasoning and returned nothing. On the 255 questions where all three systems answered, accuracy was 92.5% (Elenchos), 87.8% (BM25) and 75.3% (vector RAG).
 - The fix is in the code (larger budget, retry on an empty reply, blanks counted and reported). A 30-question check after the fix had no blanks.
 - **The full rerun did not finish.** The OpenRouter account ran out of credit partway through; only vector RAG completed (59.5%, with 28 failed calls). The answer stage now refuses to write results when calls fail.
 - That run also predates the publication-date hop, so the Elenchos row was produced with weaker retrieval (40.4% all-evidence) than the retrieval table above.
