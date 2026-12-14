@@ -21,7 +21,8 @@ def run(name, store):
             print(f"{name}: articles {i + 1 - STEP + 1}-{i + 1}: {(now - last) / STEP:.2f} s/article (entities so far {ents})", flush=True)
             last = now
     print(f"{name}: ingest total {time.time() - t0:.0f}s", flush=True)
-    t = time.time(); f = g.export_facts(); print(f"{name}: export_facts {time.time() - t:.1f}s for {len(f['entities'])} entities, {len(f['relations'])} relations", flush=True)
+    t = time.time(); f = g.export_facts(); ne = len(f["entities"] if isinstance(f, dict) else f.entities); nr = len(f["relations"] if isinstance(f, dict) else f.relations)
+    print(f"{name}: export_facts {time.time() - t:.1f}s for {ne} entities, {nr} relations", flush=True)
     t = time.time()
     for q in ["Sam Altman OpenAI board", "FTX fraud trial", "Epic Games Google lawsuit"]:
         g.search(q, k=10)

@@ -1,0 +1,13 @@
+name: site-check
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        default: "https://elenchos-zj3l.onrender.com"
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/site_check.sh "${{ github.event.inputs.url }}"
