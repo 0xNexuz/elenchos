@@ -1,0 +1,26 @@
+name: film
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        default: "https://elenchos-zj3l.onrender.com"
+permissions:
+  contents: write
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install playwright && playwright install --with-deps chromium && sudo apt-get install -y -qq ffmpeg
+      - run: PYTHONUNBUFFERED=1 python scripts/film.py "${{ github.event.inputs.url }}" /tmp/film
+      - run: cd /tmp/film && ffmpeg -loglevel error -f concat -safe 0 -i concat.txt -vf fps=30,format=yuv420p -c:v libx264 -crf 14 -preset medium footage.mp4 && ls -la
+      - name: Publish to the media branch
+        run: |
+          mkdir /tmp/media && cp /tmp/film/footage.mp4 /tmp/film/timeline.json /tmp/film/*.jpg /tmp/media/
+          cd /tmp/media && git init -q -b media && git config user.name "Eleazar Ekhosu" && git config user.email "elikrypttt@gmail.com"
+          git add -A && git commit -qm "Footage of the live app from run ${{ github.run_id }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" media
