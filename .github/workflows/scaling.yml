@@ -1,0 +1,18 @@
+name: selfgraph-scaling
+on: workflow_dispatch
+jobs:
+  scaling:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: { PYTHONUNBUFFERED: "1" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -q "selfgraph[ner,kuzu] @ git+https://github.com/hydra-db/selfgraph@main" "neo4j>=5" huggingface_hub && python -m spacy download en_core_web_sm -q
+      - run: pip show selfgraph | head -2 && git ls-remote https://github.com/hydra-db/selfgraph HEAD
+      - run: python scripts/selfgraph_scaling.py kuzu
+      - run: make hydradb
+      - run: python scripts/selfgraph_scaling.py hydradb
+      - if: always()
+        run: echo "AllVertexScan slow-query warnings $(docker logs hydradb 2>&1 | grep -c AllVertexScan)"; docker logs hydradb 2>&1 | grep AllVertexScan | tail -2 | cut -c1-900
