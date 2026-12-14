@@ -118,15 +118,17 @@ async def connect(request):
         shared = sorted(ha[3] & hb[3], key=lambda i: S["corpus"][i].get("published_at") or "")
         bridges = []
         if not shared:
-            ca, _ = gi.co_mentioned(S["graph"], ha[3], exclude={ha[0], hb[0]}, top=60)
-            cb, _ = gi.co_mentioned(S["graph"], hb[3], exclude={ha[0], hb[0]}, top=60)
+            named = {"Person", "Organization", "Product", "Work"}  # a nationality or a city ties everything to everything
+            ca, _ = gi.co_mentioned(S["graph"], ha[3], exclude={ha[0], hb[0]}, cap=14, top=60, types=named)
+            cb, _ = gi.co_mentioned(S["graph"], hb[3], exclude={ha[0], hb[0]}, cap=14, top=60, types=named)
             bykey = {c["name"].lower(): c for c in cb}
             for c in ca:
                 o = bykey.get(c["name"].lower())
                 if o:
                     bridges.append({"name": c["name"], "type": c["type"], "with_a": [_article(i) for i in c["articles"] if i in ha[3]][:3],
-                                    "with_b": [_article(i) for i in o["articles"] if i in hb[3]][:3]})
-            bridges = [x for x in bridges if x["with_a"] and x["with_b"]][:8]
+                                    "with_b": [_article(i) for i in o["articles"] if i in hb[3]][:3],
+                                    "strength": min(len(c["articles"]), len(o["articles"]))})
+            bridges = sorted((x for x in bridges if x["with_a"] and x["with_b"]), key=lambda x: -x["strength"])[:8]
     return JSONResponse({"a": {"name": ha[1], "type": ha[2], "articles": len(ha[3])}, "b": {"name": hb[1], "type": hb[2], "articles": len(hb[3])},
                          "shared": [_article(i) for i in shared][:40], "shared_count": len(shared), "bridges": bridges,
                          "graph_ms": round((time.perf_counter() - t0) * 1000, 1)})

@@ -81,7 +81,7 @@ class GraphIndex:
                 best = (eid, r.start.name, r.start.type, arts)
         return best
 
-    def co_mentioned(self, graph, articles, exclude=(), cap=25, top=12):
+    def co_mentioned(self, graph, articles, exclude=(), cap=25, top=12, types=None):
         """Entities that share articles with these ones: Article -MENTIONS-> Entity, read live for up to `cap` articles."""
         sample = sorted(articles, key=lambda a: self.article_date.get(a, ""))[:cap]
         self.ensure_mentions(graph, sample)
@@ -89,7 +89,7 @@ class GraphIndex:
         for a in sample:
             for e in self.art_entities.get(a, ()):
                 info = self.entity[e]
-                if e in exclude or info["type"] not in BRIDGE_TYPES:
+                if e in exclude or info["type"] not in (types or BRIDGE_TYPES):
                     continue
                 name = re.sub(r"['’]s$", "", info["name"].strip(" .,'’\""))
                 key = name.lower()

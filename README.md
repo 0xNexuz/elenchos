@@ -2,6 +2,8 @@
 
 **Cross-examine the news.** Ask what different publishers reported about the same thing. The answer comes pinned to the publishers it came from, the articles behind them, and the passages you can read yourself.
 
+![Elenchos answering a cross-publisher question on the live app](docs/ask.jpg)
+
 Built for *Prove It: the HydraDB Hackathon* (news and intel track). The graph lives in [HydraDB](https://github.com/hydra-db/hydradb); [SelfGraph](https://github.com/hydra-db/selfgraph) turns the article text into that graph.
 
 | | |
@@ -18,6 +20,12 @@ Three things, all reading HydraDB live on every request:
 1. **Cross-examine.** Type a question that names publishers ("according to TechCrunch and The Verge..."). The app splits it at each publisher, follows `Publisher -PUBLISHED-> Article` in the graph, narrows by publication date when the question gives one, ranks passages inside those articles only, and has the LLM answer from ten passages. You see the path, the entities those articles share, and every source.
 2. **Trace a name.** Type a person or company. The app follows `Article -MENTIONS-> Entity` backwards and lays out every article that names it by date and publisher, plus who is named alongside it. No LLM.
 3. **Connect two names.** Type two names. The app returns the articles that name both. If none do, it looks one step further for a third name that appears with each of them, and shows the article on each side. No LLM.
+
+| Trace a name | Connect two names |
+|---|---|
+| ![Timeline of every article naming one person](docs/trace.jpg) | ![The articles that name both of two people or companies](docs/connect.jpg) |
+
+Screenshots are of the deployed app, taken by `scripts/film.py` in CI.
 
 Trace and Connect run on entities that SelfGraph extracted from the article text. Cross-examine runs on edges written from article metadata. The section "Read these before trusting the tables" says exactly which is which.
 
@@ -44,7 +52,7 @@ Answer accuracy by question type:
 
 - No call failed and no answer was blank in this run. The whole answer stage (1,533 calls) cost $0.87.
 - Cost is tokens times Anthropic's list price for the model ($0.10 per million input, $0.50 per million output), not an invoice.
-- Retrieval latency, measured two ways. In the eval, the graph is read from HydraDB once at startup (27 s for all edges), after which planning and BM25 scoring take 0.5 ms per question; vector RAG spends 26.7 ms embedding each question. That 0.5 ms does not include any HydraDB read. In the live app every question reads HydraDB again: 1.1 to 5.6 s per question in our checks on Render's free CPU. The live figure is the honest per-question cost of the graph.
+- Retrieval latency, measured two ways. In the eval, the graph is read from HydraDB once at startup (27 s for all edges), after which planning and BM25 scoring take 0.5 ms per question; vector RAG spends 26.7 ms embedding each question. That 0.5 ms does not include any HydraDB read. In the live app every question reads HydraDB again: about 0.4 to 0.6 s per question once warm, and up to 6.4 s on an instance that has just woken, on Render's free CPU. The live figure is the honest per-question cost of the graph.
 - Evidence metrics are over the 453 held-out questions that have evidence; answer accuracy is over all 511.
 - The model does not accept a temperature setting, so a rerun can move answer accuracy by a point or two.
 
