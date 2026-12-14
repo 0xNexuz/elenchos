@@ -1,7 +1,7 @@
 name: gate
 on:
   push:
-    paths: ["eval/gate_multihop.py", ".github/workflows/gate.yml"]
+    paths: ["benchmark/early_gate_multihop.py", ".github/workflows/gate.yml"]
   workflow_dispatch:
 jobs:
   multihop-gate:
@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: pip install -q "sentence-transformers>=3" huggingface_hub scikit-learn scipy numpy --extra-index-url https://download.pytorch.org/whl/cpu
-      - run: python eval/gate_multihop.py
+      - run: python benchmark/early_gate_multihop.py
       - uses: actions/upload-artifact@v4
         with: { name: gate-results, path: gate_results.json }
   stack-smoke:

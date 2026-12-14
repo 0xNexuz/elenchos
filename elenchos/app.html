@@ -1,49 +1,270 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Elenchos: cross-examine the news</title>
-<meta name="description" content="Ask what different publishers reported. Every answer shows its graph path and its sources.">
+<meta name="description" content="Ask what different publishers reported. Every answer shows its path through the graph and every source.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f6f4ef;--ink:#1b1a17;--mute:#6b665c;--line:#dcd7cb;--card:#fffdf8;--ok:#1f6f43;--bad:#a23a2a;--acc:#8a5a00}
-@media(prefers-color-scheme:dark){:root{--bg:#141310;--ink:#ece8dd;--mute:#9b9589;--line:#2f2c25;--card:#1c1a16;--ok:#6cc08f;--bad:#e08a79;--acc:#e0b25a}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Georgia,'Times New Roman',serif}
-main{max-width:860px;margin:0 auto;padding:28px 18px 60px}h1{font-size:34px;margin:0}h2{font:600 13px system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:26px 0 8px}
-.lede{color:var(--mute);margin:6px 0 22px;max-width:62ch}
-textarea{width:100%;min-height:104px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;resize:vertical}
-button{font:600 15px system-ui,sans-serif;padding:11px 18px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
-button.ghost{background:none;color:var(--ink);border-color:var(--line);font-weight:400;text-align:left;width:100%;margin:6px 0;line-height:1.35}
-button:disabled{opacity:.5;cursor:wait}button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.row{display:flex;gap:12px;align-items:center;margin-top:10px;flex-wrap:wrap}.status{font:14px system-ui,sans-serif;color:var(--mute)}
-.answer{font-size:26px;margin:4px 0}.note{font:14px system-ui,sans-serif;color:var(--bad)}
-.step{border-left:3px solid var(--acc);padding:4px 0 4px 12px;margin:8px 0;font:15px/1.45 system-ui,sans-serif}.step b{color:var(--acc)}
-.chips span{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin:3px 4px 3px 0;font:14px system-ui,sans-serif}
-details{border-top:1px solid var(--line);padding:9px 0;font:15px/1.5 system-ui,sans-serif}summary{cursor:pointer}details p{color:var(--mute);margin:8px 0}a{color:var(--acc)}
-.meta{font:13px system-ui,sans-serif;color:var(--mute);margin-top:14px}footer{margin-top:40px;font:14px/1.5 system-ui,sans-serif;color:var(--mute);border-top:1px solid var(--line);padding-top:14px}
-</style></head><body><main>
-<h1>Elenchos</h1>
-<p class="lede">Cross-examine the news. Ask what different publishers reported about the same thing. Each answer shows the path it took through the graph in HydraDB and every source it used.</p>
-<label for="q" class="status">Your question (name the publishers, for example TechCrunch, The Verge, Fortune)</label>
-<textarea id="q" placeholder="Which company, covered by TechCrunch for … and by The Verge for …?"></textarea>
-<div class="row"><button id="go">Ask</button><span class="status" id="status" role="status" aria-live="polite">Starting up…</span></div>
-<section id="out" hidden>
- <h2>Answer</h2><p class="answer" id="answer"></p><p class="note" id="note"></p>
- <h2>Path through the graph</h2><div id="path"></div><div class="chips" id="shared"></div>
- <h2>Sources</h2><div id="sources"></div><p class="meta" id="meta"></p>
-</section>
-<h2>Try one</h2><div id="examples"></div>
-<footer>Corpus: 609 English news articles from late 2023 (the MultiHop-RAG benchmark). The graph is built by SelfGraph and stored in HydraDB. Benchmark results and code: <a href="https://github.com/0xNexuz/elenchos">github.com/0xNexuz/elenchos</a>. Answers come from an LLM reading only the sources shown; check them against the sources.</footer>
-</main><script>
-const $=id=>document.getElementById(id);const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-async function poll(){try{const h=await (await fetch('/health')).json();if(h.ready){$('status').textContent='Ready. '+h.graph.published_edges+' articles from '+h.graph.publishers+' publishers in the graph.';loadEx();return}
- $('status').textContent=h.error?('Startup failed: '+h.error):('Starting up: '+h.stage+'…')}catch(e){$('status').textContent='Starting up…'}setTimeout(poll,3000)}
-async function loadEx(){const d=await (await fetch('/api/examples')).json();$('examples').innerHTML=d.examples.map(e=>`<button class="ghost">${esc(e)}</button>`).join('');
- document.querySelectorAll('#examples button').forEach(b=>b.onclick=()=>{$('q').value=b.textContent;ask()})}
-async function ask(){const q=$('q').value.trim();if(!q)return;$('go').disabled=true;$('status').textContent='Reading the graph and the sources…';
- try{const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});const d=await r.json();
-  if(!r.ok){$('status').textContent=d.error||'Something went wrong.';return}
-  $('out').hidden=false;$('answer').textContent=d.answer||'No answer generated';$('note').textContent=d.note||'';
-  $('path').innerHTML=d.path.length?d.path.map(s=>`<div class="step"><b>${esc(s.publisher)}</b> → PUBLISHED → ${s.articles} article${s.articles==1?'':'s'}${s.date.length?' dated '+esc(s.date.join(', ')):''} → passages matching “${esc(s.clause)}”</div>`).join(''):'<div class="step">No publisher from the corpus is named in the question, so all articles were searched.</div>';
-  $('shared').innerHTML=d.shared_entities.length?('Named in more than one retrieved article: '+d.shared_entities.map(e=>`<span>${esc(e.name)}</span>`).join('')):'';
-  $('sources').innerHTML=d.sources.map((s,i)=>`<details><summary>[${i+1}] ${esc(s.source)} · ${esc(s.title)} · ${esc(s.published_at)}</summary><p>${esc(s.text)}</p><p><a href="${esc(s.url)}" rel="noopener" target="_blank">${esc(s.url)}</a></p></details>`).join('');
-  $('meta').textContent=`Graph read ${d.graph_ms} ms · retrieval ${d.retrieval_ms} ms`+(d.llm_seconds?` · answer ${d.llm_seconds} s · $${d.cost_usd} · ${d.model}`:'');
-  $('status').textContent='Done.';$('out').scrollIntoView({behavior:'smooth'})}catch(e){$('status').textContent='Could not reach the server.'}finally{$('go').disabled=false}}
-$('go').onclick=ask;$('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))ask()});poll();
-</script></body></html>
+:root{--ink:#0f0e0c;--board:#171512;--board2:#1f1c18;--bone:#e8dd9c;--paper:#f2eddc;--paper2:#e7e0c9;--text:#1c1a16;--mute:#9a927c;--thread:#b8352c;--blue:#bcd9ea;--ok:#2f6b47;
+ --display:'Anton','Haettenschweiler','Impact','Arial Narrow Bold',sans-serif;--mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;--serif:'Source Serif 4',Georgia,serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--ink);color:var(--paper);font:17px/1.55 var(--serif);overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;opacity:.07;mix-blend-mode:screen;
+ background-image:radial-gradient(#fff 0.6px,transparent 0.7px);background-size:3px 3px}
+a{color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 22px}
+
+/* ---------- hero ---------- */
+.hero{position:relative;min-height:560px;display:grid;grid-template-columns:1.05fr .95fr;gap:10px;align-items:center;padding:34px 0 44px}
+.kicker{font:500 12px/1 var(--mono);letter-spacing:.22em;text-transform:uppercase;color:var(--mute)}
+h1{font:400 clamp(64px,11vw,150px)/.86 var(--display);letter-spacing:.01em;color:var(--bone);margin:14px 0 26px;text-transform:uppercase}
+h1 .x{display:inline-block;position:relative}
+h1 .x::after{content:"";position:absolute;left:0;right:-2%;bottom:-.06em;height:.035em;background:var(--thread);transform:scaleX(0);transform-origin:left;animation:strike 1.1s .45s cubic-bezier(.2,.8,.2,1) forwards;box-shadow:0 3px 3px rgba(0,0,0,.5)}
+h1 .x::before{content:"";position:absolute;left:-.07em;bottom:-.12em;width:.13em;height:.13em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f08a80,var(--thread) 55%,#5c1712);z-index:1}
+@keyframes strike{to{transform:scaleX(1)}}
+.sub{font:600 clamp(19px,2.3vw,27px)/1.2 var(--serif);color:var(--bone);margin:0 0 14px;letter-spacing:.01em}
+.lede{color:#c9c2ad;max-width:46ch;margin:0 0 22px}
+.stats{display:flex;gap:22px;flex-wrap:wrap;font:500 12px/1.4 var(--mono);color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
+.stats b{display:block;font:400 34px/1 var(--display);color:var(--paper);letter-spacing:.02em}
+#dither{width:100%;height:520px;display:block;image-rendering:pixelated}
+.hero .cap{position:absolute;right:0;bottom:10px;font:400 11px/1.3 var(--mono);color:var(--mute);letter-spacing:.14em;text-transform:uppercase;text-align:right}
+
+/* ---------- desk (input) ---------- */
+.desk{position:relative;background:var(--paper);color:var(--text);border-radius:3px;padding:20px 22px 18px;margin:6px 0 30px;box-shadow:0 26px 60px rgba(0,0,0,.55);transform:rotate(-.35deg)}
+.desk::before,.card::before{content:"";position:absolute;top:-9px;left:50%;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f08a80,var(--thread) 55%,#5c1712);box-shadow:0 3px 4px rgba(0,0,0,.45)}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:14px}
+.tab{font:500 12px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;padding:10px 14px;border:1px solid transparent;background:none;color:#6a634f;cursor:pointer;border-radius:2px;transition:color .2s,background .2s,transform .2s}
+.tab:hover{color:var(--text);transform:translateY(-1px)}
+.tab[aria-selected=true]{background:var(--text);color:var(--bone)}
+.pane[hidden]{display:none}
+label.h{display:block;font:500 11px/1.3 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:#6a634f;margin:0 0 6px}
+textarea,input[type=text]{width:100%;padding:12px 13px;border:1.5px solid #cfc7ad;border-radius:2px;background:#fbf8ee;color:var(--text);font:17px/1.45 var(--serif);transition:border-color .2s,box-shadow .2s}
+textarea{min-height:92px;resize:vertical}
+textarea:focus,input:focus{outline:none;border-color:var(--text);box-shadow:4px 4px 0 var(--bone)}
+.row{display:flex;gap:12px;align-items:center;margin-top:12px;flex-wrap:wrap}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.go{position:relative;font:400 20px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;padding:13px 26px 12px;border:0;border-radius:2px;background:var(--text);color:var(--bone);cursor:pointer;overflow:hidden;transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .18s}
+.go::after{content:"";position:absolute;inset:0;background:var(--thread);transform:translateX(-101%);transition:transform .35s cubic-bezier(.2,.8,.2,1);mix-blend-mode:screen;opacity:.55}
+.go:hover{transform:translate(-2px,-2px);box-shadow:5px 5px 0 var(--thread)}.go:hover::after{transform:translateX(0)}
+.go:active{transform:translate(0,0);box-shadow:none}.go:disabled{opacity:.55;cursor:wait}
+.status{font:400 13px/1.4 var(--mono);color:#6a634f}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chip{font:400 13px/1.3 var(--mono);padding:7px 11px;border:1px dashed #b8af93;background:none;color:#4d4737;border-radius:2px;cursor:pointer;text-align:left;max-width:100%;transition:background .2s,border-color .2s,transform .2s}
+.chip:hover{background:#fff;border-style:solid;border-color:var(--text);transform:rotate(-.6deg) translateY(-1px)}
+:focus-visible{outline:2px solid var(--thread);outline-offset:3px}
+
+/* ---------- board ---------- */
+.board{position:relative;background:linear-gradient(180deg,var(--board),var(--board2));border:1px solid #2b2721;border-radius:4px;padding:34px 26px 40px;margin-bottom:40px;min-height:120px}
+.board[hidden]{display:none}
+.board h2{font:400 15px/1 var(--mono);letter-spacing:.24em;text-transform:uppercase;color:var(--mute);margin:26px 0 16px;position:relative;z-index:2}
+.board h2:first-child{margin-top:0}
+svg.threads{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+svg.threads path{fill:none;stroke:var(--thread);stroke-width:1.6;opacity:.55;stroke-linecap:round;transition:opacity .25s,stroke-width .25s;filter:drop-shadow(0 2px 1px rgba(0,0,0,.5))}
+svg.threads path.lit{opacity:1;stroke-width:2.6}
+svg.threads path.dim{opacity:.12}
+.card{position:relative;z-index:2;background:var(--paper);color:var(--text);padding:16px 16px 14px;border-radius:2px;box-shadow:0 10px 22px rgba(0,0,0,.5);transform:rotate(var(--r,0deg));transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s;opacity:0;animation:pin .5s cubic-bezier(.2,.9,.25,1.15) forwards;animation-delay:var(--d,0s)}
+@keyframes pin{from{opacity:0;transform:translateY(-26px) rotate(calc(var(--r,0deg) * 3)) scale(1.06)}to{opacity:1;transform:rotate(var(--r,0deg))}}
+.card:hover,.card:focus-within{transform:rotate(0) translateY(-5px) scale(1.015);box-shadow:0 22px 40px rgba(0,0,0,.6);z-index:5}
+.verdict{background:var(--bone);padding:22px 24px;max-width:760px}
+.verdict .lab{font:500 11px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:#5d5639}
+.verdict .ans{font:400 clamp(30px,4.6vw,54px)/1.02 var(--display);letter-spacing:.015em;margin:10px 0 6px;text-transform:uppercase;word-break:break-word}
+.verdict .note{font:400 13px/1.4 var(--mono);color:#7a2a24}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:22px}
+.step .pub{font:400 26px/1 var(--display);text-transform:uppercase;letter-spacing:.03em}
+.step .edge{font:500 11px/1.5 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:#7a2a24;margin:8px 0 6px}
+.step .cl{font-size:15px;color:#4d4737;font-style:italic}
+.tags{display:flex;gap:8px;flex-wrap:wrap;position:relative;z-index:2}
+.tag{font:400 13px/1 var(--mono);padding:8px 11px;background:var(--blue);color:#12222c;border-radius:2px;transform:rotate(var(--r,0deg));transition:transform .2s,background .2s;cursor:pointer;border:0}
+.tag:hover{transform:rotate(0) scale(1.06);background:#fff}
+.clips{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:26px 22px}
+.clip{padding:0;background:var(--paper)}
+.clip summary{list-style:none;cursor:pointer;padding:15px 15px 13px}.clip summary::-webkit-details-marker{display:none}
+.clip .n{font:500 11px/1 var(--mono);letter-spacing:.14em;color:#7a2a24;text-transform:uppercase}
+.clip .t{font:600 16px/1.25 var(--serif);margin:7px 0 6px}
+.clip .m{font:400 12px/1.3 var(--mono);color:#6a634f}
+.clip .more{font:400 11px/1 var(--mono);color:#7a2a24;letter-spacing:.1em;text-transform:uppercase;margin-top:8px;display:inline-block;border-bottom:1px solid transparent;transition:border-color .2s}
+.clip:hover .more{border-color:#7a2a24}
+.clip p{margin:0;padding:0 15px 12px;font-size:15px;color:#3b362b}.clip p a{font:400 12px var(--mono);word-break:break-all}
+.clip[open]{grid-column:1/-1;transform:rotate(0)}
+.meta{font:400 12px/1.5 var(--mono);color:var(--mute);margin-top:22px;position:relative;z-index:2;letter-spacing:.04em}
+/* timeline */
+.tl{position:relative;z-index:2;margin:6px 0 0;padding-left:26px;border-left:2px solid var(--thread)}
+.tl .ev{position:relative;margin:0 0 16px;max-width:720px}
+.tl .ev::after{content:"";position:absolute;left:-33px;top:18px;width:12px;height:12px;border-radius:50%;background:var(--thread);box-shadow:0 0 0 4px var(--board)}
+.tl .ev::before{display:none}
+.tl .date{font:500 12px/1 var(--mono);letter-spacing:.12em;color:#7a2a24}
+.tl .ttl{font:600 16px/1.3 var(--serif);margin:5px 0 3px;display:block;text-decoration:none}.tl .ttl:hover{text-decoration:underline}
+.tl .pb{font:400 12px/1 var(--mono);color:#6a634f;text-transform:uppercase;letter-spacing:.1em}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:start}
+.who .nm{font:400 34px/1 var(--display);text-transform:uppercase}
+.who .ct{font:400 12px/1.4 var(--mono);color:#6a634f;margin-top:6px}
+.empty{position:relative;z-index:2;color:var(--mute);font:400 14px/1.5 var(--mono)}
+
+footer{color:var(--mute);font:400 13px/1.6 var(--mono);padding:8px 0 60px;border-top:1px solid #2b2721;margin-top:10px}
+footer .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:22px;padding-top:20px}
+footer b{color:var(--bone);font-weight:500}
+@media(max-width:860px){.hero{grid-template-columns:1fr;min-height:0;padding-top:22px}#dither{height:300px;order:-1}.hero .cap{position:static;text-align:left;margin-top:6px}
+ .two,.pair{grid-template-columns:1fr}svg.threads{display:none}.board{padding:26px 14px 30px}.desk{transform:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.card{opacity:1}h1 .x::after{transform:scaleX(1)}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header class="hero">
+  <div>
+   <div class="kicker">Case file · news and intel</div>
+   <h1><span class="x">Elenchos</span></h1>
+   <p class="sub">Cross-examine the news.</p>
+   <p class="lede">Ask what different publishers reported about the same thing. Each answer is pinned to the publishers it came from, the articles behind them, and the passages you can read yourself.</p>
+   <div class="stats"><div><b>76.9%</b>answers right<br>vector RAG 52.4%</div><div><b>609</b>articles<br>49 publishers</div><div><b>511</b>held-out questions<br>one command reruns it</div></div>
+  </div>
+  <canvas id="dither" aria-hidden="true"></canvas>
+  <div class="cap">The graph, live from HydraDB<br>built from the text by SelfGraph</div>
+ </header>
+
+ <section class="desk" aria-label="Ask">
+  <div class="tabs" role="tablist">
+   <button class="tab" role="tab" aria-selected="true" data-p="ask">Cross-examine</button>
+   <button class="tab" role="tab" aria-selected="false" data-p="trace">Trace a name</button>
+   <button class="tab" role="tab" aria-selected="false" data-p="link">Connect two names</button>
+  </div>
+  <div class="pane" id="p-ask">
+   <label class="h" for="q">Your question. Name the publishers, for example TechCrunch, The Verge, Fortune.</label>
+   <textarea id="q" placeholder="Who is the individual tied to FTX who, according to TechCrunch and The Verge, faced a fraud trial?"></textarea>
+   <div class="row"><button class="go" id="go-ask">Examine</button><span class="status" id="st-ask" role="status" aria-live="polite">Starting up…</span></div>
+   <div class="chips" id="ex-ask"></div>
+  </div>
+  <div class="pane" id="p-trace" hidden>
+   <label class="h" for="who">A person, company or product. See every article that names it, by date and publisher.</label>
+   <input type="text" id="who" placeholder="Sam Bankman-Fried">
+   <div class="row"><button class="go" id="go-trace">Trace</button><span class="status" id="st-trace" role="status" aria-live="polite"></span></div>
+   <div class="chips" id="ex-trace"></div>
+  </div>
+  <div class="pane" id="p-link" hidden>
+   <label class="h">Two names. See the articles that tie them together.</label>
+   <div class="two"><input type="text" id="la" placeholder="Sam Altman" aria-label="First name"><input type="text" id="lb" placeholder="Microsoft" aria-label="Second name"></div>
+   <div class="row"><button class="go" id="go-link">Connect</button><span class="status" id="st-link" role="status" aria-live="polite"></span></div>
+   <div class="chips" id="ex-link"></div>
+  </div>
+ </section>
+
+ <section class="board" id="board" hidden aria-live="polite"><svg class="threads" id="threads"></svg><div id="pins"></div></section>
+
+ <footer><div class="cols">
+  <div><b>What you are looking at.</b> 609 English news articles from late 2023 (the MultiHop-RAG benchmark). SelfGraph turned them into a graph of publishers, articles and the people and companies they name. The graph lives in HydraDB and is read live for every request.</div>
+  <div><b>How to read an answer.</b> The answer comes from a language model that sees only the ten passages pinned below it. Open any clipping and check it. The model can be wrong.</div>
+  <div><b>Proof.</b> On 511 held-out questions it answers 76.9% correctly, against 52.4% for vector RAG and 68.3% for keyword search with the same model. Code, results and limits: <a href="https://github.com/0xNexuz/elenchos">github.com/0xNexuz/elenchos</a></div>
+ </div></footer>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const rot=i=>(((i*37)%7)-3)*0.38;
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- dithered graph: an original, procedural drawing ---------- */
+(function(){
+ const cv=$('dither'),cx=cv.getContext('2d');let W,H,cell,cols,rows,mx=.35,my=-.3,t=0;
+ const B=[0,48,12,60,3,51,15,63,32,16,44,28,35,19,47,31,8,56,4,52,11,59,7,55,40,24,36,20,43,27,39,23,2,50,14,62,1,49,13,61,34,18,46,30,33,17,45,29,10,58,6,54,9,57,5,53,42,26,38,22,41,25,37,21];
+ const N=[];for(let i=0;i<46;i++){const a=i*2.399963,z=1-2*(i+.5)/46,r=Math.sqrt(1-z*z);N.push([Math.cos(a)*r,z,Math.sin(a)*r])}
+ const E=[];for(let i=0;i<N.length;i++)for(let j=i+1;j<N.length;j++){const d=Math.hypot(N[i][0]-N[j][0],N[i][1]-N[j][1],N[i][2]-N[j][2]);if(d<.56)E.push([i,j])}
+ function size(){const r=cv.getBoundingClientRect();cell=r.width<520?5:6;cols=Math.floor(r.width/cell);rows=Math.floor(r.height/cell);W=cv.width=cols*cell;H=cv.height=rows*cell}
+ function frame(){
+  t+=still?0:.0045;const f=new Float32Array(cols*rows),R=Math.min(cols,rows)*.36,ox=cols*.52,oy=rows*.5;
+  const ca=Math.cos(t),sa=Math.sin(t),lx=mx,ly=my,lz=.75,ln=Math.hypot(lx,ly,lz);
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){const dx=(x-ox)/R,dy=(y-oy)/R,d2=dx*dx+dy*dy;let v=0;
+   if(d2<1){const dz=Math.sqrt(1-d2);v=Math.max(0,(dx*lx+dy*ly+dz*lz)/ln);v=.03+.3*v*v}
+   else{const d=Math.sqrt(d2);v=Math.max(0,.1-(d-1)*.3)*(.5+.5*Math.sin(Math.atan2(dy,dx)*7+t*5+d*5))}
+   f[y*cols+x]=v}
+  const P=N.map(n=>{const x=n[0]*ca+n[2]*sa,z=-n[0]*sa+n[2]*ca;const s=1.18;return [ox+x*R*s,oy+n[1]*R*s,z]});
+  const dot=(px,py,rad,val)=>{for(let y=Math.max(0,py-rad|0);y<=Math.min(rows-1,py+rad|0);y++)for(let x=Math.max(0,px-rad|0);x<=Math.min(cols-1,px+rad|0);x++){const d=Math.hypot(x-px,y-py);if(d<=rad)f[y*cols+x]=Math.max(f[y*cols+x],val*(1-d/(rad+1)*.5))}};
+  for(const [i,j] of E){const a=P[i],b=P[j];if(a[2]<-.15&&b[2]<-.15)continue;const n=Math.max(Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]))|0;const pulse=(Math.sin(t*6+i)+1)/2;
+   for(let k=0;k<=n;k++){const u=k/Math.max(1,n),x=a[0]+(b[0]-a[0])*u|0,y=a[1]+(b[1]-a[1])*u|0;if(x>=0&&y>=0&&x<cols&&y<rows){const near=Math.abs(u-pulse)<.12?.5:0;const depth=.5+.5*Math.min(1,Math.max(0,(a[2]+b[2])/2+.4));f[y*cols+x]=Math.max(f[y*cols+x],(.5+near)*depth+.12)}}}
+  for(const p of P){if(p[2]>-.15)dot(p[0],p[1],2.2+p[2]*1.6,1.2)}
+  cx.fillStyle='#0f0e0c';cx.fillRect(0,0,W,H);cx.fillStyle='#e8dd9c';
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){if(f[y*cols+x]>(B[(y&7)*8+(x&7)]+.5)/64)cx.fillRect(x*cell+1,y*cell+1,cell-2,cell-2)}
+  if(!still)requestAnimationFrame(frame)}
+ addEventListener('resize',()=>{size();if(still)frame()});
+ addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();mx+=(((e.clientX-r.left)/r.width-.5)*1.6-mx)*.08;my+=(((e.clientY-r.top)/r.height-.5)*1.6-my)*.08});
+ size();frame();
+})();
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',x===b));
+ ['ask','trace','link'].forEach(p=>$('p-'+p).hidden=p!==b.dataset.p)});
+function tab(p){document.querySelector('.tab[data-p="'+p+'"]').click()}
+
+/* ---------- threads ---------- */
+let links=[];
+function drawThreads(){const svg=$('threads'),bd=$('board').getBoundingClientRect();svg.innerHTML='';
+ for(const [a,b] of links){const A=document.querySelector('[data-pin="'+a+'"]'),Bn=document.querySelector('[data-pin="'+b+'"]');if(!A||!Bn)continue;
+  const ra=A.getBoundingClientRect(),rb=Bn.getBoundingClientRect();const x1=ra.left+ra.width/2-bd.left,y1=ra.top-bd.top-1,x2=rb.left+rb.width/2-bd.left,y2=rb.top-bd.top-1;
+  const sag=Math.min(60,Math.abs(x2-x1)*.12+18);const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+  p.setAttribute('d',`M${x1},${y1} Q${(x1+x2)/2},${(y1+y2)/2+sag} ${x2},${y2}`);p.dataset.a=a;p.dataset.b=b;svg.appendChild(p)}}
+function hoverThreads(){document.querySelectorAll('[data-pin]').forEach(el=>{const id=el.dataset.pin;
+ const on=()=>document.querySelectorAll('#threads path').forEach(p=>p.classList.add(p.dataset.a===id||p.dataset.b===id?'lit':'dim'));
+ const off=()=>document.querySelectorAll('#threads path').forEach(p=>p.classList.remove('lit','dim'));
+ el.addEventListener('mouseenter',on);el.addEventListener('mouseleave',off);el.addEventListener('focusin',on);el.addEventListener('focusout',off)})}
+addEventListener('resize',()=>requestAnimationFrame(drawThreads));
+function show(html,ls){links=ls||[];$('pins').innerHTML=html;$('board').hidden=false;hoverThreads();
+ document.querySelectorAll('.clip').forEach(d=>d.addEventListener('toggle',()=>setTimeout(drawThreads,60)));
+ setTimeout(drawThreads,still?0:650);setTimeout(drawThreads,1400);$('board').scrollIntoView({behavior:still?'auto':'smooth',block:'start'})}
+
+/* ---------- api ---------- */
+async function api(url,opt){const r=await fetch(url,opt);const d=await r.json().catch(()=>({error:'Bad response'}));if(!r.ok)throw new Error(d.error||'Something went wrong.');return d}
+async function poll(){try{const h=await (await fetch('/health')).json();
+  if(h.ready){$('st-ask').textContent='Ready. '+h.graph.published_edges+' articles from '+h.graph.publishers+' publishers in the graph.';loadEx();return}
+  $('st-ask').textContent=h.error?('Startup failed: '+h.error):('Starting up: '+h.stage+'…')}catch(e){$('st-ask').textContent='Waking the server…'}setTimeout(poll,3000)}
+async function loadEx(){const d=await api('/api/examples');
+ $('ex-ask').innerHTML=d.examples.slice(0,3).map(e=>`<button class="chip">${esc(e)}</button>`).join('');
+ $('ex-ask').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{$('q').value=b.textContent;ask()});
+ $('ex-trace').innerHTML=d.entities.map(e=>`<button class="chip">${esc(e)}</button>`).join('');
+ $('ex-trace').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{$('who').value=b.textContent;trace()});
+ const pairs=[['Sam Altman','Microsoft'],['Sam Bankman-Fried','Caroline Ellison'],['Epic Games','Google'],['Taylor Swift','Travis Kelce']];
+ $('ex-link').innerHTML=pairs.map(p=>`<button class="chip" data-a="${esc(p[0])}" data-b="${esc(p[1])}">${esc(p[0])} ↔ ${esc(p[1])}</button>`).join('');
+ $('ex-link').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{$('la').value=b.dataset.a;$('lb').value=b.dataset.b;link()})}
+function busy(k,on,msg){$('go-'+k).disabled=on;$('st-'+k).textContent=msg||''}
+
+async function ask(){const q=$('q').value.trim();if(!q)return;busy('ask',true,'Reading the graph and the sources…');
+ try{const d=await api('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});
+  const steps=d.path.map((s,i)=>`<article class="card step" tabindex="0" data-pin="p${i}" style="--r:${rot(i+2)}deg;--d:${.12+i*.1}s"><div class="pub">${esc(s.publisher)}</div><div class="edge">Published → ${s.articles} article${s.articles==1?'':'s'}${s.date.length?' · dated '+esc(s.date.join(', ')):''}</div><div class="cl">“${esc(s.clause)}”</div></article>`).join('');
+  const pubIdx={};d.path.forEach((s,i)=>{if(!(s.publisher in pubIdx))pubIdx[s.publisher]=i});const ls=[];
+  const clips=d.sources.map((s,i)=>{if(s.source in pubIdx)ls.push(['p'+pubIdx[s.source],'s'+i]);
+   return `<details class="card clip" data-pin="s${i}" style="--r:${rot(i)}deg;--d:${.35+i*.06}s"><summary><div class="n">Exhibit ${i+1} · ${esc(s.source)}</div><div class="t">${esc(s.title)}</div><div class="m">${esc(s.published_at)}</div><span class="more">Read the passage</span></summary><p>${esc(s.text)}</p><p><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.url)}</a></p></details>`}).join('');
+  const tags=d.shared_entities.length?`<h2>Named in more than one of these articles</h2><div class="tags">${d.shared_entities.map((e,i)=>`<button class="tag" style="--r:${rot(i)}deg" data-n="${esc(e.name)}">${esc(e.name)}</button>`).join('')}</div>`:'';
+  show(`<h2>Answer</h2><article class="card verdict" style="--r:-.6deg"><div class="lab">From the ten passages below</div><div class="ans">${esc(d.answer||'No answer generated')}</div>${d.note?`<div class="note">${esc(d.note)}</div>`:''}</article>
+   <h2>Path through the graph</h2><div class="steps">${steps||'<p class="empty">No publisher from the corpus is named in the question, so all articles were searched.</p>'}</div>${tags}
+   <h2>Sources</h2><div class="clips">${clips}</div>
+   <p class="meta">Graph reads from HydraDB ${d.graph_ms} ms · retrieval ${d.retrieval_ms} ms${d.llm_seconds?` · answer ${d.llm_seconds} s · $${d.cost_usd} · ${esc(d.model)}`:''}</p>`,ls);
+  document.querySelectorAll('.tag').forEach(b=>b.onclick=()=>{tab('trace');$('who').value=b.dataset.n;trace()});busy('ask',false,'Done.')}
+ catch(e){busy('ask',false,e.message)}}
+
+async function trace(){const n=$('who').value.trim();if(!n)return;busy('trace',true,'Following the edges…');
+ try{const d=await api('/api/entity?name='+encodeURIComponent(n));
+  const ev=d.timeline.map((a,i)=>`<article class="card ev" style="--r:${rot(i)*.5}deg;--d:${Math.min(i,14)*.05}s"><div class="date">${esc(a.date)}</div><a class="ttl" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a><div class="pb">${esc(a.publisher)}</div></article>`).join('');
+  show(`<h2>Subject</h2><article class="card verdict" style="--r:-.5deg"><div class="lab">${esc(d.entity.type)} · named in ${d.articles} article${d.articles==1?'':'s'} from ${d.publishers.length} publisher${d.publishers.length==1?'':'s'}</div><div class="ans">${esc(d.entity.name)}</div></article>
+   <h2>Who reported on it</h2><div class="tags">${d.publishers.map((p,i)=>`<span class="tag" style="--r:${rot(i)}deg;cursor:default">${esc(p[0])} · ${p[1]}</span>`).join('')}</div>
+   ${d.connected.length?`<h2>Named alongside it (from its first ${d.connected_from_articles} articles)</h2><div class="tags">${d.connected.map((c,i)=>`<button class="tag" style="--r:${rot(i+3)}deg" data-n="${esc(c.name)}">${esc(c.name)} · ${c.count}</button>`).join('')}</div>`:''}
+   <h2>Timeline</h2><div class="tl">${ev}</div><p class="meta">Graph reads from HydraDB ${d.graph_ms} ms · no language model used</p>`);
+  document.querySelectorAll('button.tag').forEach(b=>b.onclick=()=>{tab('link');$('la').value=d.entity.name;$('lb').value=b.dataset.n;link()});busy('trace',false,'Done.')}
+ catch(e){busy('trace',false,e.message)}}
+
+async function link(){const a=$('la').value.trim(),b=$('lb').value.trim();if(!a||!b)return;busy('link',true,'Looking for what ties them…');
+ try{const d=await api('/api/connect?a='+encodeURIComponent(a)+'&b='+encodeURIComponent(b));const ls=[];
+  let mid='';
+  if(d.shared.length){mid=`<h2>${d.shared_count} article${d.shared_count==1?'':'s'} name both</h2><div class="clips">${d.shared.map((x,i)=>{ls.push(['wa','m'+i],['wb','m'+i]);return `<article class="card clip" data-pin="m${i}" style="--r:${rot(i)}deg;--d:${.3+Math.min(i,12)*.06}s"><div style="padding:15px"><div class="n">${esc(x.publisher)} · ${esc(x.date)}</div><a class="t" style="display:block;text-decoration:none" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></div></article>`}).join('')}</div>`}
+  else if(d.bridges.length){mid=`<h2>No article names both. These names appear with each of them</h2><div class="clips">${d.bridges.map((x,i)=>{ls.push(['wa','m'+i],['wb','m'+i]);return `<article class="card clip" data-pin="m${i}" style="--r:${rot(i)}deg;--d:${.3+i*.08}s"><div style="padding:15px"><div class="n">Go-between</div><div class="t">${esc(x.name)}</div><div class="m">with ${esc(d.a.name)}: ${esc(x.with_a[0].publisher)}, ${esc(x.with_a[0].title).slice(0,70)}</div><div class="m" style="margin-top:6px">with ${esc(d.b.name)}: ${esc(x.with_b[0].publisher)}, ${esc(x.with_b[0].title).slice(0,70)}</div></div></article>`}).join('')}</div>`}
+  else mid='<p class="empty">Nothing in these 609 articles ties them together within two steps.</p>';
+  show(`<h2>The two names</h2><div class="pair"><article class="card who" tabindex="0" data-pin="wa" style="--r:-.8deg"><div class="nm">${esc(d.a.name)}</div><div class="ct">${esc(d.a.type)} · ${d.a.articles} articles</div></article><article class="card who" tabindex="0" data-pin="wb" style="--r:.7deg;--d:.1s"><div class="nm">${esc(d.b.name)}</div><div class="ct">${esc(d.b.type)} · ${d.b.articles} articles</div></article></div>${mid}
+   <p class="meta">Graph reads from HydraDB ${d.graph_ms} ms · no language model used</p>`,ls);busy('link',false,'Done.')}
+ catch(e){busy('link',false,e.message)}}
+
+$('go-ask').onclick=ask;$('go-trace').onclick=trace;$('go-link').onclick=link;
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))ask()});
+$('who').addEventListener('keydown',e=>{if(e.key==='Enter')trace()});$('lb').addEventListener('keydown',e=>{if(e.key==='Enter')link()});
+poll();
+</script>
+</body>
+</html>

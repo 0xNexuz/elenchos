@@ -35,7 +35,7 @@ test:
 ingest:
 	HYDRADB_TOKEN_FILE=.hydradb/auth-token $(PY) -m elenchos.ingest
 
-# Answer accuracy, cost and latency on the held-out split. Needs OPENROUTER_API_KEY. Run after make eval.
+# Answer accuracy, cost and latency on the held-out split. Needs ANTHROPIC_API_KEY (the reported run) or OPENROUTER_API_KEY. Run after make retrieval.
 answers:
 	$(PY) -m elenchos.answer --out results
 

@@ -1,0 +1,16 @@
+{
+ "source": "eval run 49246998753, commit bc7ddaf",
+ "split_fingerprint": "6cd528478a0cb3c67cfda060ada4337a661a3346ea86bf741edadea76dd20dc8",
+ "all_evidence_at_10": {
+  "vector_rag": 0.1589,
+  "bm25": 0.3333,
+  "hybrid_rag": 0.2826,
+  "vector_rag+publisher_filter": 0.2936,
+  "graph": 0.4305
+ },
+ "answer_accuracy": {
+  "vector_rag": 0.5245,
+  "bm25": 0.683,
+  "graph": 0.7691
+ }
+}

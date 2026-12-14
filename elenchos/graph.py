@@ -59,6 +59,45 @@ class GraphIndex:
                     if any(x in self.chunks[ci]["text"] for x in names):
                         self.chunk_entities[ci].add(n.entity.id)
 
+    ENTITY_PREFIXES = ("person", "organization", "product", "place", "work", "group", "event", "facility", "law", "thing")
+
+    def resolve(self, graph, name):
+        """Find the entity SelfGraph stored for a name. Returns (entity id, display name, type, article ids) or None.
+
+        Ids are 'type:slug', so each known type is tried; the type with the most MENTIONS edges wins."""
+        best = None
+        for prefix in self.ENTITY_PREFIXES:
+            eid = f"{prefix}:{slug(name)}"
+            try:
+                r = graph.neighbors(eid, depth=1, direction="in", types=["MENTIONS"], limit=1000)
+            except Exception:
+                continue
+            arts = set()
+            for n in r.neighbors:
+                m = re.fullmatch(r"article:a(\d+)", n.entity.id)
+                if m and int(m.group(1)) < len(self.corpus):
+                    arts.add(int(m.group(1)))
+            if arts and (best is None or len(arts) > len(best[3])):
+                best = (eid, r.start.name, r.start.type, arts)
+        return best
+
+    def co_mentioned(self, graph, articles, exclude=(), cap=25, top=12):
+        """Entities that share articles with these ones: Article -MENTIONS-> Entity, read live for up to `cap` articles."""
+        sample = sorted(articles, key=lambda a: self.article_date.get(a, ""))[:cap]
+        self.ensure_mentions(graph, sample)
+        seen, label = collections.defaultdict(set), {}
+        for a in sample:
+            for e in self.art_entities.get(a, ()):
+                info = self.entity[e]
+                if e in exclude or info["type"] not in BRIDGE_TYPES:
+                    continue
+                name = re.sub(r"['’]s$", "", info["name"].strip(" .,'’\""))
+                key = name.lower()
+                if len(key) > 3:
+                    seen[key].add(a); label.setdefault(key, (name, info["type"]))
+        keys = sorted((k for k, v in seen.items() if len(v) >= 2), key=lambda k: (-len(seen[k]), k))[:top]
+        return [{"name": label[k][0], "type": label[k][1], "articles": sorted(seen[k])} for k in keys], len(sample)
+
     def _edge(self, f, t, to):
         if t == "PUBLISHED":
             m = re.fullmatch(r"article:a(\d+)", to)
