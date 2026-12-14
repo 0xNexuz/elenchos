@@ -33,12 +33,12 @@ def main():
     for b in gi.bridges(ranked):
         print(f"  shared entity across retrieved articles: {b['name']} ({b['type']})")
     import os
-    if os.environ.get("OPENROUTER_API_KEY"):
+    if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("OPENROUTER_API_KEY"):
         from .answer import call, prompt, SYSTEM
         r = call([{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt({"query": q, "contexts": {"graph": ctx}}, "graph")}])
         print("\nANSWER\n  " + (r["text"] or f"(no answer: {r.get('error')})"), f"\n  cost ${r['cost_usd']:.5f}, {r['seconds']:.1f}s")
     else:
-        print("\nANSWER\n  (set OPENROUTER_API_KEY to generate an answer; sources below)")
+        print("\nANSWER\n  (set ANTHROPIC_API_KEY to generate an answer; sources below)")
     print("\nSOURCES")
     for i, c in enumerate(ctx, 1):
         print(f"  [{i}] {c['source']} | {c['title']} | {c['published_at'][:10]} | {c['url']}")

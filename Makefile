@@ -40,11 +40,11 @@ answers:
 	$(PY) -m elenchos.answer --out results
 
 # Reruns every number: ingest into HydraDB through SelfGraph, tune on the tuning split, report retrieval on the
-# held-out split, then answer accuracy, cost and latency per question. The answer stage needs OPENROUTER_API_KEY.
+# held-out split, then answer accuracy, cost and latency per question. The answer stage needs ANTHROPIC_API_KEY (or OPENROUTER_API_KEY).
 eval:
 	HYDRADB_TOKEN_FILE=.hydradb/auth-token $(PY) -m elenchos.evalrun --out results
-	@if [ -n "$$OPENROUTER_API_KEY" ]; then $(PY) -m elenchos.answer --out results; \
-	else echo "OPENROUTER_API_KEY is not set: retrieval numbers were rerun, answer accuracy/cost/latency were NOT. Set the key and run make eval again."; exit 1; fi
+	@if [ -n "$$ANTHROPIC_API_KEY$$OPENROUTER_API_KEY" ]; then $(PY) -m elenchos.answer --out results; \
+	else echo "No ANTHROPIC_API_KEY or OPENROUTER_API_KEY is set: retrieval numbers were rerun, answer accuracy/cost/latency were NOT. Set the key and run make eval again."; exit 1; fi
 
 # Retrieval numbers only (no LLM, no key needed).
 retrieval:

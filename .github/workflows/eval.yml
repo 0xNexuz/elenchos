@@ -46,7 +46,7 @@ jobs:
       - if: steps.store.outputs.cache-hit != 'true'
         run: make hydradb
       - run: make eval
-        env: { OPENROUTER_API_KEY: "${{ secrets.OPENROUTER_API_KEY }}" }
+        env: { ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}", ELENCHOS_SPEND_CAP_USD: "2.0" }
       - if: always()
         run: docker logs hydradb 2>&1 | grep -v AllVertexScan | tail -20
       - if: always()
