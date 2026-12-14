@@ -83,7 +83,13 @@ def main():
                                 "prompt_tokens_mean": round(sum(r["prompt_tokens"] for r in res) / len(res))}
         for it, r, o in zip(items, res, ok):
             rows.append({"system": name, "query": it["query"], "gold": it["answer"], "pred": r["text"], "correct": o, "type": it["question_type"]})
-        print(name, json.dumps(out["systems"][name]))
+        print(name, json.dumps(out["systems"][name]), flush=True)
+        first_error = next((r["error"] for r in res if r.get("error")), None)
+        if first_error:
+            print("  first error:", first_error, flush=True)
+    failed = max(v["errors"] for v in out["systems"].values())
+    if failed > 0.02 * len(items):  # a run with failed calls is not a result; do not write it over a good one
+        raise SystemExit(f"{failed} of {len(items)} LLM calls failed (see the error above: usually credit or rate limits). No answer results written.")
     json.dump(out, open(os.path.join(a.out, "answers.json"), "w"), indent=1)
     json.dump(rows, open(os.path.join(a.out, "answers_detail.json"), "w"))
 
