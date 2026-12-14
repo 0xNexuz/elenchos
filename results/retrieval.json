@@ -12,14 +12,15 @@
  "selfgraph_tiers": null,
  "graph": {
   "load_mode": "neighbors",
-  "load_seconds": 36.3,
+  "load_seconds": 26.9,
   "publishers": 49,
   "articles_with_entities": 609,
   "entities": 29444,
   "published_edges": 609,
+  "articles_with_date": 609,
   "mention_edges": 55820
  },
- "chosen_lam": 2.0,
+ "chosen_lam": 4.0,
  "tune": {
   "vector_rag": {
    "all": {
@@ -123,13 +124,47 @@
     "n": 468
    }
   },
+  "vector_rag+publisher_filter": {
+   "all": {
+    "hits@10": 0.8768,
+    "mrr@10": 0.4776,
+    "map@10": 0.2954,
+    "evidence_recall@10": 0.5607,
+    "all_evidence@10": 0.2714,
+    "n": 1802
+   },
+   "inference_query": {
+    "hits@10": 0.8166,
+    "mrr@10": 0.3949,
+    "map@10": 0.1802,
+    "evidence_recall@10": 0.3907,
+    "all_evidence@10": 0.077,
+    "n": 649
+   },
+   "comparison_query": {
+    "hits@10": 0.8847,
+    "mrr@10": 0.5147,
+    "map@10": 0.3552,
+    "evidence_recall@10": 0.6377,
+    "all_evidence@10": 0.3854,
+    "n": 685
+   },
+   "temporal_query": {
+    "hits@10": 0.9487,
+    "mrr@10": 0.5379,
+    "map@10": 0.3678,
+    "evidence_recall@10": 0.6838,
+    "all_evidence@10": 0.3739,
+    "n": 468
+   }
+  },
   "graph(lam=0.0)": {
    "all": {
-    "hits@10": 0.9123,
-    "mrr@10": 0.6128,
-    "map@10": 0.4083,
-    "evidence_recall@10": 0.6269,
-    "all_evidence@10": 0.359,
+    "hits@10": 0.9195,
+    "mrr@10": 0.6264,
+    "map@10": 0.4217,
+    "evidence_recall@10": 0.6413,
+    "all_evidence@10": 0.3757,
     "n": 1802
    },
    "inference_query": {
@@ -149,21 +184,21 @@
     "n": 685
    },
    "temporal_query": {
-    "hits@10": 0.9551,
-    "mrr@10": 0.5941,
-    "map@10": 0.4034,
-    "evidence_recall@10": 0.667,
-    "all_evidence@10": 0.344,
+    "hits@10": 0.9829,
+    "mrr@10": 0.6465,
+    "map@10": 0.4549,
+    "evidence_recall@10": 0.7226,
+    "all_evidence@10": 0.4081,
     "n": 468
    }
   },
   "graph(lam=1.0)": {
    "all": {
-    "hits@10": 0.9462,
-    "mrr@10": 0.6558,
-    "map@10": 0.4503,
-    "evidence_recall@10": 0.6789,
-    "all_evidence@10": 0.3984,
+    "hits@10": 0.9512,
+    "mrr@10": 0.6664,
+    "map@10": 0.4621,
+    "evidence_recall@10": 0.6909,
+    "all_evidence@10": 0.4118,
     "n": 1802
    },
    "inference_query": {
@@ -183,21 +218,21 @@
     "n": 685
    },
    "temporal_query": {
-    "hits@10": 0.9573,
-    "mrr@10": 0.6316,
-    "map@10": 0.4295,
-    "evidence_recall@10": 0.6809,
-    "all_evidence@10": 0.3718,
+    "hits@10": 0.9765,
+    "mrr@10": 0.6725,
+    "map@10": 0.475,
+    "evidence_recall@10": 0.7272,
+    "all_evidence@10": 0.4231,
     "n": 468
    }
   },
   "graph(lam=2.0)": {
    "all": {
-    "hits@10": 0.9562,
-    "mrr@10": 0.6665,
-    "map@10": 0.4594,
-    "evidence_recall@10": 0.693,
-    "all_evidence@10": 0.4095,
+    "hits@10": 0.96,
+    "mrr@10": 0.6776,
+    "map@10": 0.4718,
+    "evidence_recall@10": 0.7047,
+    "all_evidence@10": 0.4229,
     "n": 1802
    },
    "inference_query": {
@@ -217,21 +252,21 @@
     "n": 685
    },
    "temporal_query": {
-    "hits@10": 0.9679,
-    "mrr@10": 0.6351,
-    "map@10": 0.4312,
-    "evidence_recall@10": 0.6895,
-    "all_evidence@10": 0.3782,
+    "hits@10": 0.9829,
+    "mrr@10": 0.6778,
+    "map@10": 0.479,
+    "evidence_recall@10": 0.7343,
+    "all_evidence@10": 0.4295,
     "n": 468
    }
   },
   "graph(lam=4.0)": {
    "all": {
-    "hits@10": 0.9512,
-    "mrr@10": 0.6683,
-    "map@10": 0.4584,
-    "evidence_recall@10": 0.6922,
-    "all_evidence@10": 0.409,
+    "hits@10": 0.9573,
+    "mrr@10": 0.6795,
+    "map@10": 0.4716,
+    "evidence_recall@10": 0.7054,
+    "all_evidence@10": 0.424,
     "n": 1802
    },
    "inference_query": {
@@ -251,22 +286,23 @@
     "n": 685
    },
    "temporal_query": {
-    "hits@10": 0.9573,
-    "mrr@10": 0.632,
-    "map@10": 0.4261,
-    "evidence_recall@10": 0.6813,
-    "all_evidence@10": 0.3739,
+    "hits@10": 0.9808,
+    "mrr@10": 0.6749,
+    "map@10": 0.4769,
+    "evidence_recall@10": 0.7318,
+    "all_evidence@10": 0.4316,
     "n": 468
    }
   }
  },
  "tune_extra": {
   "retrieval_latency_ms_per_question": {
-   "vector_rag": 0.0,
-   "bm25": 0.18,
-   "graph": 0.48
+   "vector_rag": 181.52,
+   "bm25": 0.13,
+   "graph": 0.37
   },
   "questions_naming_a_publisher": 1867,
+  "questions_with_a_date_hop": 356,
   "questions": 2045
  },
  "test": {
@@ -372,49 +408,84 @@
     "n": 115
    }
   },
-  "graph": {
+  "vector_rag+publisher_filter": {
    "all": {
-    "hits@10": 0.9536,
-    "mrr@10": 0.6816,
-    "map@10": 0.4665,
-    "evidence_recall@10": 0.6889,
-    "all_evidence@10": 0.404,
+    "hits@10": 0.8764,
+    "mrr@10": 0.4674,
+    "map@10": 0.2978,
+    "evidence_recall@10": 0.5712,
+    "all_evidence@10": 0.2936,
     "n": 453
    },
    "inference_query": {
-    "hits@10": 0.9521,
-    "mrr@10": 0.6787,
-    "map@10": 0.3851,
-    "evidence_recall@10": 0.5923,
-    "all_evidence@10": 0.2036,
+    "hits@10": 0.8263,
+    "mrr@10": 0.3877,
+    "map@10": 0.1818,
+    "evidence_recall@10": 0.4067,
+    "all_evidence@10": 0.0778,
     "n": 167
    },
    "comparison_query": {
-    "hits@10": 0.9649,
-    "mrr@10": 0.7228,
-    "map@10": 0.5712,
-    "evidence_recall@10": 0.8021,
-    "all_evidence@10": 0.6316,
+    "hits@10": 0.9181,
+    "mrr@10": 0.504,
+    "map@10": 0.3527,
+    "evidence_recall@10": 0.6598,
+    "all_evidence@10": 0.4035,
     "n": 171
    },
    "temporal_query": {
-    "hits@10": 0.9391,
-    "mrr@10": 0.6245,
-    "map@10": 0.429,
-    "evidence_recall@10": 0.6609,
-    "all_evidence@10": 0.3565,
+    "hits@10": 0.887,
+    "mrr@10": 0.5289,
+    "map@10": 0.3845,
+    "evidence_recall@10": 0.6783,
+    "all_evidence@10": 0.4435,
+    "n": 115
+   }
+  },
+  "graph": {
+   "all": {
+    "hits@10": 0.9669,
+    "mrr@10": 0.682,
+    "map@10": 0.4727,
+    "evidence_recall@10": 0.7128,
+    "all_evidence@10": 0.4305,
+    "n": 453
+   },
+   "inference_query": {
+    "hits@10": 0.9641,
+    "mrr@10": 0.6862,
+    "map@10": 0.3883,
+    "evidence_recall@10": 0.6053,
+    "all_evidence@10": 0.2156,
+    "n": 167
+   },
+   "comparison_query": {
+    "hits@10": 0.9766,
+    "mrr@10": 0.7087,
+    "map@10": 0.5563,
+    "evidence_recall@10": 0.8168,
+    "all_evidence@10": 0.6374,
+    "n": 171
+   },
+   "temporal_query": {
+    "hits@10": 0.9565,
+    "mrr@10": 0.6362,
+    "map@10": 0.4708,
+    "evidence_recall@10": 0.7145,
+    "all_evidence@10": 0.4348,
     "n": 115
    }
   }
  },
  "test_extra": {
   "retrieval_latency_ms_per_question": {
-   "vector_rag": 0.0,
-   "bm25": 0.24,
-   "graph": 0.56
+   "vector_rag": 16.06,
+   "bm25": 0.14,
+   "graph": 0.41
   },
   "questions_naming_a_publisher": 475,
+  "questions_with_a_date_hop": 90,
   "questions": 511
  },
- "seconds": 61
+ "seconds": 53
 }

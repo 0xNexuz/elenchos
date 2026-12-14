@@ -24,3 +24,9 @@ jobs:
         run: |
           [ -n "$OPENROUTER_API_KEY" ] && echo "secret present" || echo "secret MISSING"
           curl -s https://openrouter.ai/api/v1/key -H "Authorization: Bearer $OPENROUTER_API_KEY" | python3 -c "import json,sys; d=json.load(sys.stdin).get('data',{}); print({k:d.get(k) for k in ('limit','limit_remaining','usage','is_free_tier')})"
+      - name: One test completion on the pinned model
+        env: { OPENROUTER_API_KEY: "${{ secrets.OPENROUTER_API_KEY }}" }
+        run: |
+          curl -s -w "\nHTTP %{http_code}\n" https://openrouter.ai/api/v1/chat/completions -H "Authorization: Bearer $OPENROUTER_API_KEY" -H "Content-Type: application/json" \
+            -d '{"model":"deepseek/deepseek-v4-flash-0731","messages":[{"role":"user","content":"Reply with the word ok."}],"max_tokens":200,"usage":{"include":true}}' | head -c 900
+          echo; curl -s https://openrouter.ai/api/v1/credits -H "Authorization: Bearer $OPENROUTER_API_KEY" | head -c 300
