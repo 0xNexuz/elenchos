@@ -15,7 +15,7 @@ Built for *Prove It: the HydraDB Hackathon* (news and intel track). The graph li
 
 ## What the app does
 
-Three things, all reading HydraDB live on every request:
+Four things, all reading HydraDB live on every request:
 
 1. **Cross-examine.** Type a question that names publishers ("according to TechCrunch and The Verge..."). The app splits it at each publisher, follows `Publisher -PUBLISHED-> Article` in the graph, narrows by publication date when the question gives one, ranks passages inside those articles only, and has the LLM answer from ten passages. You see the path, the entities those articles share, and every source.
 2. **Trace a name.** Type a person or company. The app follows `Article -MENTIONS-> Entity` backwards and lays out every article that names it by date and publisher, plus who is named alongside it. No LLM.
@@ -26,6 +26,7 @@ Three things, all reading HydraDB live on every request:
 | ![Timeline of every article naming one person](docs/trace.jpg) | ![The articles that name both of two people or companies](docs/connect.jpg) |
 
 Screenshots are of the deployed app, taken by `scripts/film.py` in CI.
+4. **Your own articles.** Paste 2 to 8 articles (publisher, date, headline, text). `SelfGraph.insert.text` turns each one into a graph at that moment, in a separate HydraDB namespace, and the three tools above then run on your articles instead of the benchmark corpus. There is a button that loads three invented sample articles.
 
 Trace and Connect run on entities that SelfGraph extracted from the article text. Cross-examine runs on edges written from article metadata. The section "Read these before trusting the tables" says exactly which is which.
 
@@ -67,7 +68,7 @@ An earlier run with a different model (`deepseek/deepseek-v4-flash-0731`) report
 - **The edges that matter are simple.** `Publisher -PUBLISHED-> Article` and the article's publication date. They are written to HydraDB through `SelfGraph.insert.facts` from the corpus metadata; SelfGraph did not extract them from text. Ranking uses the article sets read back from HydraDB, so the system cannot run without the graph, but a table keyed by publisher would return the same sets.
 - **SelfGraph's text extraction does not drive ranking.** It produced 29,444 entities and 6,534 relations between them (spaCy tier), plus our 55,820 `Article -MENTIONS-> Entity` links. We tried four ways to use them for retrieval (entity boost, cross-publisher bridging, shared-entity join, seeded entity search). Each made tuning-split retrieval worse, so they are off. The entities are used only to list what the retrieved articles have in common.
 - **MultiHop-RAG has no official test split.** See the next section.
-- **Answer scoring is string matching**, as in the benchmark paper: yes/no must match, other answers must contain the gold string. Answers average about 250 tokens for every system, so a long answer that mentions the gold string counts as correct. The prompt and scorer are identical across systems, but this is a lenient scorer.
+- **Answer scoring is string matching**, as in the benchmark paper: yes/no must match, other answers must contain the gold string. Graph-system answers average 5 words (the longest is 77), so a long answer that happens to contain the gold string can count as correct. The prompt and scorer are identical across systems, but this is a lenient scorer.
 - **Filtering this benchmark by publisher and date is not new.** [Multi-Meta-RAG](https://arxiv.org/abs/2406.13213) (Poliakov and Shvai, 2024) filters a vector store on the news source and date that an LLM extracts from the question, and reports large gains on MultiHop-RAG. Elenchos differs in three ways: the filter is a graph hop instead of a database filter, the question is split into one clause per publisher so each publisher gets its own ranking, and no LLM is used before the answer step. Our own row "Vector RAG + the same publisher and date filter" is the closest thing here to their method.
 - **The headline run restored the ingested HydraDB store from CI cache** instead of ingesting again. A cold ingest is run 49163921768 (46 minutes).
 - **No reranker baseline** was run, and the vector baseline uses a small embedding model (bge-small). A stronger embedder or a reranker would narrow the gap to vector RAG. BM25, not vector RAG, is the baseline to judge this against.
@@ -110,7 +111,8 @@ HydraDB image, pinned in the Makefile: `ghcr.io/hydra-db/hydradb@sha256:6edb164c
 - 36 of the 511 held-out questions name no publisher in the corpus; for those the system is plain BM25.
 - The deployed app (`deploy/`, `render.yaml`) runs HydraDB and the web app in one container and reads the graph live per request. It is capped at $0.50 of LLM spend per day and 6 questions per minute per visitor.
 - Trace and Connect match names exactly as the articles write them. There is no alias resolution, so "SBF" and "Sam Bankman-Fried" are different entities.
-- You cannot add your own articles in the app. Ingest is too slow and too memory-hungry for a free 512 MB instance.
+- Your own articles: text only (no link fetching), 2 to 8 per case file, kept in server memory and dropped after a short while. The deployed image has no spaCy model, so SelfGraph uses its pattern-based extraction there; expect noisier names than in the news corpus, which was ingested with the spaCy tier.
+- Article dates used for the date hop come from the copy read at startup; the publisher and mention edges are re-read on every request.
 - Hackathon build: no auth, no multi-tenant isolation, one corpus.
 
 ## Who needs this, and would they pay
@@ -135,7 +137,7 @@ The measured LLM cost is $0.0006 per question, so the cost of a seat is ingestio
 
 **First customers.** Boutique due-diligence firms (5 to 50 analysts): they bill by the report, feel the cross-checking hours directly, and can buy without a year of procurement. Banks come later, through screening vendors.
 
-**What is not proven.** No customer has seen this and nobody has paid. The corpus is 609 English articles from late 2023. A real deployment needs licensed feeds, entity resolution across millions of articles (SelfGraph's regex tier already splits "Sam Altman" and "Sam Altman's" into two entities), and review by people who do this work.
+**What is not proven.** No customer has seen this and nobody has paid. The built-in corpus is 609 English articles from late 2023, and the bring-your-own mode takes pasted text, not feeds. A real deployment needs licensed feeds, entity resolution across millions of articles (SelfGraph's regex tier already splits "Sam Altman" and "Sam Altman's" into two entities), and review by people who do this work.
 
 ## Layout
 
@@ -147,7 +149,7 @@ elenchos/graph.py     edges read from HydraDB, question plan, entity lookups
 elenchos/systems.py   vector, BM25, hybrid, graph; metrics
 elenchos/evalrun.py   make eval (retrieval)
 elenchos/answer.py    make eval (answers, cost, latency)
-elenchos/app.py       the web app; app.html is its page (deploy/Dockerfile, render.yaml)
+elenchos/app.py       the web app (ask, trace, connect, your own articles); app.html is its page (deploy/Dockerfile, render.yaml)
 elenchos/ask.py       make ask
 elenchos/site.py      make site (static results explorer)
 results/              output of the run linked above (RUN.txt says which file came from which run)

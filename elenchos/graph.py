@@ -6,6 +6,7 @@ from .ingest import article_id, publisher_id, slug
 
 MONTHS = {m: i + 1 for i, m in enumerate("january february march april may june july august september october november december".split())}
 DATE = re.compile(r"\b(" + "|".join(MONTHS) + r")\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})", re.I)
+NOISE = re.compile(r"^(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?: \d{1,2})?(?:,? \d{4})?|(?:mon|tues|wednes|thurs|fri|satur|sun)day|\d[\d,. ]*|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third|today|yesterday|analysts?|sources?|shares|officials?|the company|people)$", re.I)
 BRIDGE_TYPES = ("Person", "Organization", "Product", "Work", "Event", "Place", "Facility", "Law", "Group")
 
 
@@ -59,27 +60,37 @@ class GraphIndex:
                     if any(x in self.chunks[ci]["text"] for x in names):
                         self.chunk_entities[ci].add(n.entity.id)
 
+    types, min_shared = BRIDGE_TYPES, 2  # a small case file overrides both
     ENTITY_PREFIXES = ("person", "organization", "product", "place", "work", "group", "event", "facility", "law", "thing")
 
     def resolve(self, graph, name):
-        """Find the entity SelfGraph stored for a name. Returns (entity id, display name, type, article ids) or None.
+        """Find what SelfGraph stored for a name. Returns (entity ids, display name, type, article ids) or None.
 
-        Ids are 'type:slug', so each known type is tried; the type with the most MENTIONS edges wins."""
-        best = None
+        Ids are 'type:slug'. Extraction often files one name under several types ("Bankman-Fried" as a person and
+        as an organisation) and files the possessive separately, so every type is read and the article sets are
+        merged; the type with the most MENTIONS edges names the result."""
+        best, ids, arts_all = None, set(), set()
         for prefix in self.ENTITY_PREFIXES:
-            eid = f"{prefix}:{slug(name)}"
-            try:
-                r = graph.neighbors(eid, depth=1, direction="in", types=["MENTIONS"], limit=1000)
-            except Exception:
-                continue
-            arts = set()
-            for n in r.neighbors:
-                m = re.fullmatch(r"article:a(\d+)", n.entity.id)
-                if m and int(m.group(1)) < len(self.corpus):
-                    arts.add(int(m.group(1)))
-            if arts and (best is None or len(arts) > len(best[3])):
-                best = (eid, r.start.name, r.start.type, arts)
-        return best
+            for sl in (slug(name), slug(name) + "-s"):
+                eid = f"{prefix}:{sl}"
+                try:
+                    r = graph.neighbors(eid, depth=1, direction="in", types=["MENTIONS"], limit=1000)
+                except Exception:
+                    continue
+                arts = set()
+                for n in r.neighbors:
+                    m = re.fullmatch(r"article:a(\d+)", n.entity.id)
+                    if m and int(m.group(1)) < len(self.corpus):
+                        arts.add(int(m.group(1)))
+                if not arts:
+                    continue
+                ids.add(eid); arts_all |= arts
+                if not sl.endswith("-s") and (best is None or len(arts) > best[2]):
+                    best = (r.start.name, r.start.type, len(arts))
+        if not arts_all:
+            return None
+        shown = best or (name, "Thing", 0)
+        return (ids, shown[0], shown[1], arts_all)
 
     def co_mentioned(self, graph, articles, exclude=(), cap=25, top=12, types=None):
         """Entities that share articles with these ones: Article -MENTIONS-> Entity, read live for up to `cap` articles."""
@@ -89,13 +100,18 @@ class GraphIndex:
         for a in sample:
             for e in self.art_entities.get(a, ()):
                 info = self.entity[e]
-                if e in exclude or info["type"] not in (types or BRIDGE_TYPES):
+                if e in exclude or info["type"] not in (types or self.types):
                     continue
                 name = re.sub(r"['’]s$", "", info["name"].strip(" .,'’\""))
                 key = name.lower()
-                if len(key) > 3:
+                if len(key) > 3 and not NOISE.match(key):
                     seen[key].add(a); label.setdefault(key, (name, info["type"]))
-        keys = sorted((k for k, v in seen.items() if len(v) >= 2), key=lambda k: (-len(seen[k]), k))[:top]
+        for k in sorted(seen, key=len):  # fold "Ellison" into "Caroline Ellison" when only one longer name fits
+            toks = k.split()
+            longer = [o for o in seen if o != k and len(o.split()) > len(toks) and (o.split()[-len(toks):] == toks or o.split()[:len(toks)] == toks)]
+            if len(longer) == 1:
+                seen[longer[0]] |= seen.pop(k)
+        keys = sorted((k for k, v in seen.items() if len(v) >= self.min_shared), key=lambda k: (-len(seen[k]), k))[:top]
         return [{"name": label[k][0], "type": label[k][1], "articles": sorted(seen[k])} for k in keys], len(sample)
 
     def _edge(self, f, t, to):
@@ -143,11 +159,11 @@ class GraphIndex:
         for c in chunk_ids:
             for e in self.chunk_entities[c]:
                 info = self.entity[e]
-                if info["type"] not in BRIDGE_TYPES:
+                if info["type"] not in self.types:
                     continue
                 name = re.sub(r"['’]s$", "", info["name"].strip(" .,'’\""))
                 key = name.lower()
-                if len(key) > 3:
+                if len(key) > 3 and not NOISE.match(key):
                     arts[key].add(self.chunks[c]["a"]); label.setdefault(key, (name, info["type"]))
         keys = sorted((k for k, a in arts.items() if len(a) >= 2), key=lambda k: (-len(arts[k]), k))
         keys = [k for k in keys if not any(k != o and k in o and arts[k] <= arts[o] for o in keys)]  # "altman" under "sam altman"

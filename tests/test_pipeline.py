@@ -59,3 +59,13 @@ def test_entity_and_connect_endpoints(tmp_path, monkeypatch):
         r = c.get("/api/connect", params={"a": names[0], "b": names[1]})
         assert r.status_code == 200 and "shared" in r.json() and "bridges" in r.json()
         assert c.get("/api/connect", params={"a": names[0], "b": ""}).status_code == 400
+        # bring your own articles: SelfGraph ingests pasted text into a separate namespace, and the tools switch to it
+        sample = json.load(open(os.path.join(ROOT, "scripts", "sample_case.json")))
+        made = c.post("/api/case", json=sample).json()
+        assert made["articles"] == 3 and made["entities_linked"] > 5 and made["publishers"] == ["Harbor Ledger", "The Quay Report"]
+        r = c.post("/api/ask", json={"case": made["case"], "question": "According to Harbor Ledger and The Quay Report, why did Tomas Reyes step down?"}).json()
+        assert [p["publisher"] for p in r["path"]] == ["Harbor Ledger", "The Quay Report"] and {x["source"] for x in r["sources"]} == {"Harbor Ledger", "The Quay Report"}
+        r = c.get("/api/connect", params={"case": made["case"], "a": "Dana Whitlock", "b": "Marlow Capital"}).json()
+        assert r["shared_count"] == 1
+        assert c.get("/api/entity", params={"case": "gone", "name": "Port Avel"}).status_code == 404
+        assert c.post("/api/case", json={"articles": [{"publisher": "x", "text": "short"}]}).status_code == 400

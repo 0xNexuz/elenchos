@@ -40,6 +40,12 @@ h1 .x::before{content:"";position:absolute;left:-.07em;bottom:-.12em;width:.13em
 .tab:hover{color:var(--text);transform:translateY(-1px)}
 .tab[aria-selected=true]{background:var(--text);color:var(--bone)}
 .pane[hidden]{display:none}
+.tab.own{border:1px dashed #b8af93;margin-left:auto}
+.casebar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--bone);padding:9px 12px;margin:0 0 14px;font:500 13px/1.4 var(--mono);border-radius:2px}.casebar[hidden]{display:none}.casebar .chip{margin:0;background:#fbf8ee}
+.art{border:1.5px solid #cfc7ad;background:#fbf8ee;padding:10px;margin:0 0 10px;border-radius:2px;display:grid;grid-template-columns:1fr 170px;gap:8px}
+.art input,.art textarea{font-size:15px;padding:8px 10px}.art .t,.art textarea{grid-column:1/-1}.art textarea{min-height:110px}
+.fine{font:400 12px/1.5 var(--mono);color:#6a634f;margin:10px 0 0}
+@media(max-width:860px){.art{grid-template-columns:1fr}.tab.own{margin-left:0}}
 label.h{display:block;font:500 11px/1.3 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:#6a634f;margin:0 0 6px}
 textarea,input[type=text]{width:100%;padding:12px 13px;border:1.5px solid #cfc7ad;border-radius:2px;background:#fbf8ee;color:var(--text);font:17px/1.45 var(--serif);transition:border-color .2s,box-shadow .2s}
 textarea{min-height:92px;resize:vertical}
@@ -50,7 +56,7 @@ textarea:focus,input:focus{outline:none;border-color:var(--text);box-shadow:4px 
 .go:hover{transform:translate(-2px,-2px);box-shadow:5px 5px 0 var(--thread)}.go:hover::after{transform:translateX(0)}
 .go:active{transform:translate(0,0);box-shadow:none}.go:disabled{opacity:.55;cursor:wait}
 .status{font:400 13px/1.4 var(--mono);color:#6a634f}
-.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chips[hidden]{display:none}.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .chip{font:400 13px/1.3 var(--mono);padding:7px 11px;border:1px dashed #b8af93;background:none;color:#4d4737;border-radius:2px;cursor:pointer;text-align:left;max-width:100%;transition:background .2s,border-color .2s,transform .2s}
 .chip:hover{background:#fff;border-style:solid;border-color:var(--text);transform:rotate(-.6deg) translateY(-1px)}
 :focus-visible{outline:2px solid var(--thread);outline-offset:3px}
@@ -118,7 +124,7 @@ footer b{color:var(--bone);font-weight:500}
    <h1><span class="x">Elenchos</span></h1>
    <p class="sub">Cross-examine the news.</p>
    <p class="lede">Ask what different publishers reported about the same thing. Each answer is pinned to the publishers it came from, the articles behind them, and the passages you can read yourself.</p>
-   <div class="stats"><div><b>76.9%</b>answers right<br>vector RAG 52.4%</div><div><b>609</b>articles<br>49 publishers</div><div><b>511</b>held-out questions<br>one command reruns it</div></div>
+   <div class="stats"><div><b>76.9%</b>answers right<br>vector RAG 52.4%</div><div><b>609</b>articles<br>49 publishers</div><div><b>511</b>held-out questions<br>harness in the repo</div></div>
   </div>
   <canvas id="dither" aria-hidden="true"></canvas>
   <div class="cap">The graph, live from HydraDB<br>built from the text by SelfGraph</div>
@@ -129,7 +135,9 @@ footer b{color:var(--bone);font-weight:500}
    <button class="tab" role="tab" aria-selected="true" data-p="ask">Cross-examine</button>
    <button class="tab" role="tab" aria-selected="false" data-p="trace">Trace a name</button>
    <button class="tab" role="tab" aria-selected="false" data-p="link">Connect two names</button>
+   <button class="tab own" role="tab" aria-selected="false" data-p="own">+ Your own articles</button>
   </div>
+  <div class="casebar" id="casebar" hidden><span id="caseinfo"></span><button class="chip" id="caseoff">Back to the news corpus</button></div>
   <div class="pane" id="p-ask">
    <label class="h" for="q">Your question. Name the publishers, for example TechCrunch, The Verge, Fortune.</label>
    <textarea id="q" placeholder="Who is the individual tied to FTX who, according to TechCrunch and The Verge, faced a fraud trial?"></textarea>
@@ -148,19 +156,25 @@ footer b{color:var(--bone);font-weight:500}
    <div class="row"><button class="go" id="go-link">Connect</button><span class="status" id="st-link" role="status" aria-live="polite"></span></div>
    <div class="chips" id="ex-link"></div>
   </div>
+  <div class="pane" id="p-own" hidden>
+   <label class="h">Paste 2 to 8 articles. SelfGraph turns the text into a graph in HydraDB, in a namespace of its own, and all three tools then work on your articles.</label>
+   <div id="arts"></div>
+   <div class="row"><button class="go" id="go-own">Build my case file</button><button class="chip" id="add-art">+ Add another article</button><button class="chip" id="sample">Load a sample (invented articles)</button><span class="status" id="st-own" role="status" aria-live="polite"></span></div>
+   <p class="fine">Kept in memory on the server for a short time, then dropped. Text only: no links are fetched. Names are found by SelfGraph's pattern-based extraction here, so expect some noise.</p>
+  </div>
  </section>
 
  <section class="board" id="board" hidden aria-live="polite"><svg class="threads" id="threads"></svg><div id="pins"></div></section>
 
  <footer><div class="cols">
-  <div><b>What you are looking at.</b> 609 English news articles from late 2023 (the MultiHop-RAG benchmark). SelfGraph turned them into a graph of publishers, articles and the people and companies they name. The graph lives in HydraDB and is read live for every request.</div>
-  <div><b>How to read an answer.</b> The answer comes from a language model that sees only the ten passages pinned below it. Open any clipping and check it. The model can be wrong.</div>
+  <div><b>What you are looking at.</b> 609 English news articles from late 2023 (the MultiHop-RAG benchmark). SelfGraph turned them into a graph of the people, companies and products each article names; publisher and date links come from the article metadata. The graph lives in HydraDB and is read live for every request.</div>
+  <div><b>How to read an answer.</b> The answer comes from a language model that sees only the passages pinned below it. Open any clipping and check it. The model can be wrong.</div>
   <div><b>Proof.</b> On 511 held-out questions it answers 76.9% correctly, against 52.4% for vector RAG and 68.3% for keyword search with the same model. Code, results and limits: <a href="https://github.com/0xNexuz/elenchos">github.com/0xNexuz/elenchos</a></div>
  </div></footer>
 </div>
 <script>
 const $=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ty=t=>t==='Thing'?'Name':t;const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const rot=i=>(((i*37)%7)-3)*0.38;
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -193,7 +207,7 @@ const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---------- tabs ---------- */
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',x===b));
- ['ask','trace','link'].forEach(p=>$('p-'+p).hidden=p!==b.dataset.p)});
+ ['ask','trace','link','own'].forEach(p=>$('p-'+p).hidden=p!==b.dataset.p)});
 function tab(p){document.querySelector('.tab[data-p="'+p+'"]').click()}
 
 /* ---------- threads ---------- */
@@ -222,19 +236,19 @@ async function loadEx(){const d=await api('/api/examples');
  $('ex-ask').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{$('q').value=b.textContent;ask()});
  $('ex-trace').innerHTML=d.entities.map(e=>`<button class="chip">${esc(e)}</button>`).join('');
  $('ex-trace').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{$('who').value=b.textContent;trace()});
- const pairs=[['Sam Altman','Microsoft'],['Sam Bankman-Fried','Caroline Ellison'],['Epic Games','Google'],['Taylor Swift','Travis Kelce']];
+ const pairs=[['Sam Altman','Microsoft'],['Sam Bankman-Fried','Caroline Ellison'],['Epic Games','OpenAI'],['Taylor Swift','Travis Kelce']];
  $('ex-link').innerHTML=pairs.map(p=>`<button class="chip" data-a="${esc(p[0])}" data-b="${esc(p[1])}">${esc(p[0])} ↔ ${esc(p[1])}</button>`).join('');
  $('ex-link').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{$('la').value=b.dataset.a;$('lb').value=b.dataset.b;link()})}
 function busy(k,on,msg){$('go-'+k).disabled=on;$('st-'+k).textContent=msg||''}
 
 async function ask(){const q=$('q').value.trim();if(!q)return;busy('ask',true,'Reading the graph and the sources…');
- try{const d=await api('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});
+ try{const d=await api('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,case:CASE})});
   const steps=d.path.map((s,i)=>`<article class="card step" tabindex="0" data-pin="p${i}" style="--r:${rot(i+2)}deg;--d:${.12+i*.1}s"><div class="pub">${esc(s.publisher)}</div><div class="edge">Published → ${s.articles} article${s.articles==1?'':'s'}${s.date.length?' · dated '+esc(s.date.join(', ')):''}</div><div class="cl">“${esc(s.clause)}”</div></article>`).join('');
   const pubIdx={};d.path.forEach((s,i)=>{if(!(s.publisher in pubIdx))pubIdx[s.publisher]=i});const ls=[];
   const clips=d.sources.map((s,i)=>{if(s.source in pubIdx)ls.push(['p'+pubIdx[s.source],'s'+i]);
-   return `<details class="card clip" data-pin="s${i}" style="--r:${rot(i)}deg;--d:${.35+i*.06}s"><summary><div class="n">Exhibit ${i+1} · ${esc(s.source)}</div><div class="t">${esc(s.title)}</div><div class="m">${esc(s.published_at)}</div><span class="more">Read the passage</span></summary><p>${esc(s.text)}</p><p><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.url)}</a></p></details>`}).join('');
+   return `<details class="card clip" data-pin="s${i}" style="--r:${rot(i)}deg;--d:${.35+i*.06}s"><summary><div class="n">Exhibit ${i+1} · ${esc(s.source)}</div><div class="t">${esc(s.title)}</div><div class="m">${esc(s.published_at)}</div><span class="more">Read the passage</span></summary><p>${esc(s.text)}</p>${s.url?`<p><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.url)}</a></p>`:''}</details>`}).join('');
   const tags=d.shared_entities.length?`<h2>Named in more than one of these articles</h2><div class="tags">${d.shared_entities.map((e,i)=>`<button class="tag" style="--r:${rot(i)}deg" data-n="${esc(e.name)}">${esc(e.name)}</button>`).join('')}</div>`:'';
-  show(`<h2>Answer</h2><article class="card verdict" style="--r:-.6deg"><div class="lab">From the ten passages below</div><div class="ans">${esc(d.answer||'No answer generated')}</div>${d.note?`<div class="note">${esc(d.note)}</div>`:''}</article>
+  show(`<h2>Answer</h2><article class="card verdict" style="--r:-.6deg"><div class="lab">From the passages below</div><div class="ans">${esc(d.answer||'No answer generated')}</div>${d.note?`<div class="note">${esc(d.note)}</div>`:''}</article>
    <h2>Path through the graph</h2><div class="steps">${steps||'<p class="empty">No publisher from the corpus is named in the question, so all articles were searched.</p>'}</div>${tags}
    <h2>Sources</h2><div class="clips">${clips}</div>
    <p class="meta">Graph reads from HydraDB ${d.graph_ms} ms · retrieval ${d.retrieval_ms} ms${d.llm_seconds?` · answer ${d.llm_seconds} s · $${d.cost_usd} · ${esc(d.model)}`:''}</p>`,ls);
@@ -242,9 +256,9 @@ async function ask(){const q=$('q').value.trim();if(!q)return;busy('ask',true,'R
  catch(e){busy('ask',false,e.message)}}
 
 async function trace(){const n=$('who').value.trim();if(!n)return;busy('trace',true,'Following the edges…');
- try{const d=await api('/api/entity?name='+encodeURIComponent(n));
-  const ev=d.timeline.map((a,i)=>`<article class="card ev" style="--r:${rot(i)*.5}deg;--d:${Math.min(i,14)*.05}s"><div class="date">${esc(a.date)}</div><a class="ttl" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a><div class="pb">${esc(a.publisher)}</div></article>`).join('');
-  show(`<h2>Subject</h2><article class="card verdict" style="--r:-.5deg"><div class="lab">${esc(d.entity.type)} · named in ${d.articles} article${d.articles==1?'':'s'} from ${d.publishers.length} publisher${d.publishers.length==1?'':'s'}</div><div class="ans">${esc(d.entity.name)}</div></article>
+ try{const d=await api('/api/entity?name='+encodeURIComponent(n)+cq());
+  const ev=d.timeline.map((a,i)=>`<article class="card ev" style="--r:${rot(i)*.5}deg;--d:${Math.min(i,14)*.05}s"><div class="date">${esc(a.date)}</div>${a.url?`<a class="ttl" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a>`:`<span class="ttl">${esc(a.title)}</span>`}<div class="pb">${esc(a.publisher)}</div></article>`).join('');
+  show(`<h2>Subject</h2><article class="card verdict" style="--r:-.5deg"><div class="lab">${esc(ty(d.entity.type))} · named in ${d.articles} article${d.articles==1?'':'s'} from ${d.publishers.length} publisher${d.publishers.length==1?'':'s'}</div><div class="ans">${esc(d.entity.name)}</div></article>
    <h2>Who reported on it</h2><div class="tags">${d.publishers.map((p,i)=>`<span class="tag" style="--r:${rot(i)}deg;cursor:default">${esc(p[0])} · ${p[1]}</span>`).join('')}</div>
    ${d.connected.length?`<h2>Named alongside it (from its first ${d.connected_from_articles} articles)</h2><div class="tags">${d.connected.map((c,i)=>`<button class="tag" style="--r:${rot(i+3)}deg" data-n="${esc(c.name)}">${esc(c.name)} · ${c.count}</button>`).join('')}</div>`:''}
    <h2>Timeline</h2><div class="tl">${ev}</div><p class="meta">Graph reads from HydraDB ${d.graph_ms} ms · no language model used</p>`);
@@ -252,15 +266,37 @@ async function trace(){const n=$('who').value.trim();if(!n)return;busy('trace',t
  catch(e){busy('trace',false,e.message)}}
 
 async function link(){const a=$('la').value.trim(),b=$('lb').value.trim();if(!a||!b)return;busy('link',true,'Looking for what ties them…');
- try{const d=await api('/api/connect?a='+encodeURIComponent(a)+'&b='+encodeURIComponent(b));const ls=[];
+ try{const d=await api('/api/connect?a='+encodeURIComponent(a)+'&b='+encodeURIComponent(b)+cq());const ls=[];
   let mid='';
-  if(d.shared.length){mid=`<h2>${d.shared_count} article${d.shared_count==1?'':'s'} name both</h2><div class="clips">${d.shared.map((x,i)=>{ls.push(['wa','m'+i],['wb','m'+i]);return `<article class="card clip" data-pin="m${i}" style="--r:${rot(i)}deg;--d:${.3+Math.min(i,12)*.06}s"><div style="padding:15px"><div class="n">${esc(x.publisher)} · ${esc(x.date)}</div><a class="t" style="display:block;text-decoration:none" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></div></article>`}).join('')}</div>`}
+  if(d.shared.length){mid=`<h2>${d.shared_count} article${d.shared_count==1?'':'s'} name both</h2><div class="clips">${d.shared.map((x,i)=>{ls.push(['wa','m'+i],['wb','m'+i]);return `<article class="card clip" data-pin="m${i}" style="--r:${rot(i)}deg;--d:${.3+Math.min(i,12)*.06}s"><div style="padding:15px"><div class="n">${esc(x.publisher)} · ${esc(x.date)}</div>${x.url?`<a class="t" style="display:block;text-decoration:none" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>`:`<div class="t">${esc(x.title)}</div>`}</div></article>`}).join('')}</div>`}
   else if(d.bridges.length){mid=`<h2>No article names both. These names appear with each of them</h2><div class="clips">${d.bridges.map((x,i)=>{ls.push(['wa','m'+i],['wb','m'+i]);return `<article class="card clip" data-pin="m${i}" style="--r:${rot(i)}deg;--d:${.3+i*.08}s"><div style="padding:15px"><div class="n">Go-between</div><div class="t">${esc(x.name)}</div><div class="m">with ${esc(d.a.name)}: ${esc(x.with_a[0].publisher)}, ${esc(x.with_a[0].title).slice(0,70)}</div><div class="m" style="margin-top:6px">with ${esc(d.b.name)}: ${esc(x.with_b[0].publisher)}, ${esc(x.with_b[0].title).slice(0,70)}</div></div></article>`}).join('')}</div>`}
-  else mid='<p class="empty">Nothing in these 609 articles ties them together within two steps.</p>';
-  show(`<h2>The two names</h2><div class="pair"><article class="card who" tabindex="0" data-pin="wa" style="--r:-.8deg"><div class="nm">${esc(d.a.name)}</div><div class="ct">${esc(d.a.type)} · ${d.a.articles} articles</div></article><article class="card who" tabindex="0" data-pin="wb" style="--r:.7deg;--d:.1s"><div class="nm">${esc(d.b.name)}</div><div class="ct">${esc(d.b.type)} · ${d.b.articles} articles</div></article></div>${mid}
+  else mid='<p class="empty">Nothing in these articles ties them together within two steps.</p>';
+  show(`<h2>The two names</h2><div class="pair"><article class="card who" tabindex="0" data-pin="wa" style="--r:-.8deg"><div class="nm">${esc(d.a.name)}</div><div class="ct">${esc(ty(d.a.type))} · ${d.a.articles} articles</div></article><article class="card who" tabindex="0" data-pin="wb" style="--r:.7deg;--d:.1s"><div class="nm">${esc(d.b.name)}</div><div class="ct">${esc(ty(d.b.type))} · ${d.b.articles} articles</div></article></div>${mid}
    <p class="meta">Graph reads from HydraDB ${d.graph_ms} ms · no language model used</p>`,ls);busy('link',false,'Done.')}
  catch(e){busy('link',false,e.message)}}
 
+
+/* ---------- your own articles ---------- */
+let CASE=null;const cq=()=>CASE?'&case='+CASE:'';
+const SAMPLE=[["Harbor Ledger","2024-03-04","Kestrel Freight names Dana Whitlock chief executive","Kestrel Freight said on Monday that Dana Whitlock will become chief executive on April 1, replacing founder Tomas Reyes, who moves to the board as chairman. Whitlock joined Kestrel Freight in 2019 from Northwind Logistics and has run its ports division since 2021. The company said the change was planned and unrelated to the customs inquiry disclosed in January. Kestrel Freight reported revenue of 412 million dollars last year. Shares rose three percent after the announcement. Analysts at Marlow Capital said Whitlock is expected to push the expansion into cold-chain shipping that Reyes had resisted."],
+["The Quay Report","2024-03-06","Sources: Kestrel's leadership change followed board dispute over customs inquiry","Three people familiar with the matter told The Quay Report that Tomas Reyes agreed to step aside as chief executive of Kestrel Freight after directors pressed him over his handling of a customs inquiry into shipments routed through Port Avel. The company has said publicly that the succession was planned. One director, Priya Anand, is said to have argued that Dana Whitlock should take over before regulators publish their findings. Kestrel Freight declined to comment. Northwind Logistics, where Whitlock previously worked, is also a subject of the Port Avel inquiry, according to two of the people."],
+["Harbor Ledger","2024-03-11","Regulator widens Port Avel customs inquiry","The customs regulator said it has widened its inquiry into shipments through Port Avel to cover four more freight companies, without naming them. Northwind Logistics confirmed it had received a request for documents and said it is cooperating. A spokesperson for Kestrel Freight said the company had already handed over records and expects no penalty. Priya Anand, a Kestrel Freight director who chairs its audit committee, said the board would publish a summary of its own review by June. Marlow Capital cut its rating on the sector, citing the uncertainty."]];
+function addArt(v){if($('arts').children.length>=8)return;const d=document.createElement('div');d.className='art';v=v||['','','',''];
+ d.innerHTML=`<input type="text" class="p" placeholder="Publisher, e.g. Reuters" aria-label="Publisher" maxlength="60"><input type="text" class="d" placeholder="Date YYYY-MM-DD" aria-label="Date" maxlength="10"><input type="text" class="t" placeholder="Headline" aria-label="Headline" maxlength="200"><textarea class="x" placeholder="Paste the article text" aria-label="Article text" maxlength="20000"></textarea>`;
+ d.querySelector('.p').value=v[0];d.querySelector('.d').value=v[1];d.querySelector('.t').value=v[2];d.querySelector('.x').value=v[3];$('arts').appendChild(d)}
+addArt();addArt();
+$('add-art').onclick=()=>addArt();
+let sampled=false;$('sample').onclick=()=>{$('arts').innerHTML='';SAMPLE.forEach(addArt);sampled=true;$('st-own').textContent='Three invented articles from two invented outlets. Press Build.'};
+$('go-own').onclick=async()=>{const articles=[...document.querySelectorAll('.art')].map(d=>({publisher:d.querySelector('.p').value,date:d.querySelector('.d').value,title:d.querySelector('.t').value,text:d.querySelector('.x').value})).filter(a=>a.text.trim()||a.publisher.trim());
+ busy('own',true,'SelfGraph is reading your articles into HydraDB…');
+ try{const d=await api('/api/case',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({articles})});CASE=d.case;
+  $('caseinfo').textContent=`Your case file: ${d.articles} articles from ${d.publishers.join(', ')} · SelfGraph linked ${d.entities_linked} names and ${d.relations_extracted} relations in ${d.seconds} s`;
+  $('casebar').hidden=false;['ex-ask','ex-trace','ex-link'].forEach(i=>$(i).hidden=true);$('board').hidden=true;
+  $('q').value=sampled?'According to Harbor Ledger and The Quay Report, why did Tomas Reyes step down as chief executive of Kestrel Freight?':'';$('q').placeholder='According to '+d.publishers.slice(0,2).join(' and ')+', …';
+  $('who').value=sampled?'Port Avel':'';$('la').value=sampled?'Dana Whitlock':'';$('lb').value=sampled?'Marlow Capital':'';
+  busy('own',false,'Built.');tab('ask');$('st-ask').textContent='Now asking your '+d.articles+' articles. Name a publisher in the question.'}
+ catch(e){busy('own',false,e.message)}};
+$('caseoff').onclick=()=>{CASE=null;$('casebar').hidden=true;['ex-ask','ex-trace','ex-link'].forEach(i=>$(i).hidden=false);$('board').hidden=true;['q','who','la','lb'].forEach(i=>$(i).value='');$('st-ask').textContent='Back on the 609-article news corpus.'};
 $('go-ask').onclick=ask;$('go-trace').onclick=trace;$('go-link').onclick=link;
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))ask()});
 $('who').addEventListener('keydown',e=>{if(e.key==='Enter')trace()});$('lb').addEventListener('keydown',e=>{if(e.key==='Enter')link()});

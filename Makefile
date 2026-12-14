@@ -7,6 +7,7 @@ PY ?= python
 
 install:
 	$(PY) -m pip install -q -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+	$(PY) -m pip install -q starlette uvicorn httpx   # the web app and its tests
 	$(PY) -m spacy download en_core_web_sm -q || true
 
 # Single local HydraDB node, per the HydraDB README. Data persists in .hydradb/store.
