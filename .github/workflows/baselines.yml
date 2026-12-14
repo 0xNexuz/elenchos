@@ -1,0 +1,59 @@
+name: baselines
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Only ingest the first N articles (0 = all)"
+        default: "0"
+      questions:
+        description: "Only answer the first N held-out questions (0 = all)"
+        default: "0"
+permissions: { contents: write }
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      PYTHONUNBUFFERED: "1"
+      ELENCHOS_LIMIT_ARTICLES: ${{ github.event.inputs.limit || '0' }}
+      ELENCHOS_LIMIT_QUESTIONS: ${{ github.event.inputs.questions || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: make install
+      - run: make test
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: emb-${{ hashFiles('elenchos/data.py', 'elenchos/index.py') }}-${{ env.ELENCHOS_LIMIT_ARTICLES }}
+      - id: store
+        uses: actions/cache/restore@v4
+        with:
+          path: .hydradb
+          key: hydradb-store-${{ hashFiles('elenchos/ingest.py', 'elenchos/data.py', 'requirements.txt') }}-${{ env.ELENCHOS_LIMIT_ARTICLES }}
+      - run: make hydradb
+      - run: docker inspect hydradb --format 'HydraDB image {{.Image}} {{.Config.Image}}'
+      - run: make ingest
+      - name: Stop HydraDB so the store can be cached, then start it again from the same store
+        if: steps.store.outputs.cache-hit != 'true'
+        run: docker stop hydradb && sudo chown -R "$USER" .hydradb
+      - if: steps.store.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .hydradb
+          key: hydradb-store-${{ hashFiles('elenchos/ingest.py', 'elenchos/data.py', 'requirements.txt') }}-${{ env.ELENCHOS_LIMIT_ARTICLES }}
+      - if: steps.store.outputs.cache-hit != 'true'
+        run: make hydradb
+      - run: make baselines
+        env: { ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}", ELENCHOS_SPEND_CAP_USD: "1.0" }
+      - if: always()
+        run: sudo chown -R "$USER" .hydradb || true
+      - name: Retrieval must match the reported run exactly
+        run: python -c "import json;a=json.load(open('results_extra/retrieval.json'))['test'];b=json.load(open('results/retrieval.json'))['test'];assert a==b, 'retrieval differs from the reported run';print('retrieval identical to the reported run')"
+      - run: cat results_extra/answers_extra.json
+      - name: Publish to the results-extra branch
+        run: |
+          mkdir /tmp/x && cp results_extra/answers_extra.json results_extra/answers_extra_detail.json /tmp/x/ && echo "run ${{ github.run_id }} at ${{ github.sha }}" > /tmp/x/RUN.txt
+          cd /tmp/x && git init -q -b results-extra && git config user.name "Eleazar Ekhosu" && git config user.email "elikrypttt@gmail.com" && git add -A && git commit -qm "Extra baselines from run ${{ github.run_id }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" results-extra

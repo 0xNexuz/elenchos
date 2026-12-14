@@ -3,7 +3,7 @@ SHELL := /bin/bash
 HYDRADB_IMAGE ?= ghcr.io/hydra-db/hydradb@sha256:6edb164cfe06015443bbc67003c68ee5e04e42b2d4f088779867ff1654b9bc0b
 PY ?= python
 
-.PHONY: install hydradb hydradb-down test ingest eval answers retrieval site ask
+.PHONY: install hydradb hydradb-down test ingest eval answers retrieval site ask baselines
 
 install:
 	$(PY) -m pip install -q -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
@@ -58,3 +58,9 @@ site:
 # Ask the live graph one question: make ask Q="Which company ... according to TechCrunch ... and The Verge?"
 ask:
 	HYDRADB_TOKEN_FILE=.hydradb/auth-token $(PY) -m elenchos.ask "$(Q)"
+
+# Two more baselines through the same answer stage (same model, prompt and scorer): hybrid vector+BM25, and vector RAG
+# given the same publisher and date filter. Writes results_extra/; does not touch results/. About $0.60 of LLM calls.
+baselines:
+	ELENCHOS_CONTEXT_SYSTEMS="hybrid_rag,vector_rag+publisher_filter,graph" HYDRADB_TOKEN_FILE=.hydradb/auth-token $(PY) -m elenchos.evalrun --out results_extra
+	$(PY) -m elenchos.answer --out results_extra --systems "hybrid_rag,vector_rag+publisher_filter" --name answers_extra

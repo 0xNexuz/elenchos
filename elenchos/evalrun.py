@@ -88,12 +88,13 @@ def main():
            "articles": len(corpus), "chunks": len(chunks), "ingest": stats, "selfgraph_tiers": tiers, "graph": gi.stats, "chosen_lam": best,
            "tune": tune, "tune_extra": tune_extra, "test": test, "test_extra": test_extra, "seconds": round(time.time() - t0)}
     json.dump(out, open(os.path.join(a.out, "retrieval.json"), "w"), indent=1)
+    CONTEXT_SYSTEMS = [n for n in os.environ.get("ELENCHOS_CONTEXT_SYSTEMS", "vector_rag,bm25,graph").split(",") if n in detail["ranked"]]
     ctx = [{"query": q["query"], "answer": q["answer"], "question_type": q["question_type"],
             "plan": [{"publisher": st["publisher"], "clause": st["clause"], "articles": len(st["articles"]), "date": st["date"]} for st in detail["plans"][i]],
             "bridges": {name: gi.bridges(detail["ranked"][name][i]) for name in ("vector_rag", "graph")},
             "contexts": {name: [{"chunk": c, "article": chunks[c]["a"], "source": corpus[chunks[c]["a"]]["source"], "title": corpus[chunks[c]["a"]]["title"],
                                  "published_at": corpus[chunks[c]["a"]].get("published_at", ""), "url": corpus[chunks[c]["a"]]["url"], "text": chunks[c]["text"]}
-                                for c in detail["ranked"][name][i]] for name in ("vector_rag", "bm25", "graph")}}
+                                for c in detail["ranked"][name][i]] for name in CONTEXT_SYSTEMS}}
            for i, q in enumerate(detail["queries"])]
     json.dump(ctx, open(os.path.join(a.out, "contexts_test.json"), "w"))
     print("extra:", test_extra)

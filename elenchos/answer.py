@@ -97,6 +97,7 @@ def correct(pred, gold):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--out", default="results"); ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--systems", default="vector_rag,bm25,graph"); ap.add_argument("--name", default="answers")
     a = ap.parse_args()
     print(f"answer stage: {PROVIDER} / {MODEL}, spend cap ${SPEND_CAP_USD:.2f}", flush=True)
     items = json.load(open(os.path.join(a.out, "contexts_test.json")))
@@ -106,7 +107,7 @@ def main():
     out = {"provider": PROVIDER, "model": MODEL, "questions": len(items), "spend_cap_usd": SPEND_CAP_USD,
            "cost_basis": "tokens x list price" if PROVIDER == "anthropic" else "as billed by OpenRouter", "systems": {}}
     rows = []
-    for name in [n for n in ("vector_rag", "bm25", "graph") if n in items[0]["contexts"]]:
+    for name in [n for n in a.systems.split(",") if n in items[0]["contexts"]]:
         with cf.ThreadPoolExecutor(a.workers) as ex:
             res = list(ex.map(lambda it: call([{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt(it, name)}]), items))
         ok = [correct(r["text"], it["answer"]) for r, it in zip(res, items)]
@@ -130,8 +131,8 @@ def main():
     if failed > 0.02 * len(items):  # a run with failed calls is not a result; do not write it over a good one
         raise SystemExit(f"{failed} of {len(items)} LLM calls failed (see the error above: usually credit or rate limits). No answer results written.")
     out["cost_usd_total"] = round(_spent[0], 4)
-    json.dump(out, open(os.path.join(a.out, "answers.json"), "w"), indent=1)
-    json.dump(rows, open(os.path.join(a.out, "answers_detail.json"), "w"))
+    json.dump(out, open(os.path.join(a.out, a.name + ".json"), "w"), indent=1)
+    json.dump(rows, open(os.path.join(a.out, a.name + "_detail.json"), "w"))
 
 
 if __name__ == "__main__":
