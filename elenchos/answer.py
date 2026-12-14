@@ -38,7 +38,7 @@ def _once(system, user, budget):
     """One completion -> (text, finish_reason, cost_usd, prompt_tokens, completion_tokens)."""
     if PROVIDER == "anthropic":
         d = _post("https://api.anthropic.com/v1/messages", {"x-api-key": os.environ["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01"},
-                  {"model": MODEL, "max_tokens": budget, "temperature": 0, "system": system, "messages": [{"role": "user", "content": user}]})
+                  {"model": MODEL, "max_tokens": budget, "system": system, "messages": [{"role": "user", "content": user}]})  # this model no longer accepts temperature
         u = d.get("usage", {}); pi, po = u.get("input_tokens", 0), u.get("output_tokens", 0)
         text = "".join(b.get("text", "") for b in d.get("content", []) if b.get("type") == "text")
         return text.strip(), d.get("stop_reason"), (pi * PRICE_IN + po * PRICE_OUT) / 1e6, pi, po

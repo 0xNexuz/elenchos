@@ -1,0 +1,14 @@
+# Render blueprint: one Docker web service running HydraDB and the Elenchos app together.
+services:
+  - type: web
+    name: elenchos
+    runtime: docker
+    plan: free
+    dockerfilePath: ./deploy/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ELENCHOS_DAILY_CAP_USD
+        value: "0.50"

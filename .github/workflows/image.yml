@@ -1,0 +1,26 @@
+name: image
+on: workflow_dispatch
+permissions: { contents: write }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: .hydradb
+          key: hydradb-store-${{ hashFiles('elenchos/ingest.py', 'elenchos/data.py', 'requirements.txt') }}-0
+          fail-on-cache-miss: true
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: Package the ingested store and the article text
+        run: bash scripts/package_data.sh
+      - name: Publish them as release assets
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release delete data-v1 --yes --cleanup-tag 2>/dev/null || true
+          gh release create data-v1 /tmp/pkg/store.tar.gz /tmp/pkg/appdata.tar.gz --title "Data for the deployed app" --notes "The HydraDB store SelfGraph wrote during ingest of the 609 MultiHop-RAG articles (ODC-BY, Tang and Yang), and the article text the app shows as sources."
+      - run: docker build -f deploy/Dockerfile -t elenchos-app .
+      - name: Boot it with Render's free-tier memory and ask a question
+        run: bash scripts/smoke_image.sh

@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Elenchos: cross-examine the news</title>
+<meta name="description" content="Ask what different publishers reported. Every answer shows its graph path and its sources.">
+<style>
+:root{--bg:#f6f4ef;--ink:#1b1a17;--mute:#6b665c;--line:#dcd7cb;--card:#fffdf8;--ok:#1f6f43;--bad:#a23a2a;--acc:#8a5a00}
+@media(prefers-color-scheme:dark){:root{--bg:#141310;--ink:#ece8dd;--mute:#9b9589;--line:#2f2c25;--card:#1c1a16;--ok:#6cc08f;--bad:#e08a79;--acc:#e0b25a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Georgia,'Times New Roman',serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}h1{font-size:34px;margin:0}h2{font:600 13px system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:26px 0 8px}
+.lede{color:var(--mute);margin:6px 0 22px;max-width:62ch}
+textarea{width:100%;min-height:104px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;resize:vertical}
+button{font:600 15px system-ui,sans-serif;padding:11px 18px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.ghost{background:none;color:var(--ink);border-color:var(--line);font-weight:400;text-align:left;width:100%;margin:6px 0;line-height:1.35}
+button:disabled{opacity:.5;cursor:wait}button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:12px;align-items:center;margin-top:10px;flex-wrap:wrap}.status{font:14px system-ui,sans-serif;color:var(--mute)}
+.answer{font-size:26px;margin:4px 0}.note{font:14px system-ui,sans-serif;color:var(--bad)}
+.step{border-left:3px solid var(--acc);padding:4px 0 4px 12px;margin:8px 0;font:15px/1.45 system-ui,sans-serif}.step b{color:var(--acc)}
+.chips span{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin:3px 4px 3px 0;font:14px system-ui,sans-serif}
+details{border-top:1px solid var(--line);padding:9px 0;font:15px/1.5 system-ui,sans-serif}summary{cursor:pointer}details p{color:var(--mute);margin:8px 0}a{color:var(--acc)}
+.meta{font:13px system-ui,sans-serif;color:var(--mute);margin-top:14px}footer{margin-top:40px;font:14px/1.5 system-ui,sans-serif;color:var(--mute);border-top:1px solid var(--line);padding-top:14px}
+</style></head><body><main>
+<h1>Elenchos</h1>
+<p class="lede">Cross-examine the news. Ask what different publishers reported about the same thing. Each answer shows the path it took through the graph in HydraDB and every source it used.</p>
+<label for="q" class="status">Your question (name the publishers, for example TechCrunch, The Verge, Fortune)</label>
+<textarea id="q" placeholder="Which company, covered by TechCrunch for … and by The Verge for …?"></textarea>
+<div class="row"><button id="go">Ask</button><span class="status" id="status" role="status" aria-live="polite">Starting up…</span></div>
+<section id="out" hidden>
+ <h2>Answer</h2><p class="answer" id="answer"></p><p class="note" id="note"></p>
+ <h2>Path through the graph</h2><div id="path"></div><div class="chips" id="shared"></div>
+ <h2>Sources</h2><div id="sources"></div><p class="meta" id="meta"></p>
+</section>
+<h2>Try one</h2><div id="examples"></div>
+<footer>Corpus: 609 English news articles from late 2023 (the MultiHop-RAG benchmark). The graph is built by SelfGraph and stored in HydraDB. Benchmark results and code: <a href="https://github.com/0xNexuz/elenchos">github.com/0xNexuz/elenchos</a>. Answers come from an LLM reading only the sources shown; check them against the sources.</footer>
+</main><script>
+const $=id=>document.getElementById(id);const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function poll(){try{const h=await (await fetch('/health')).json();if(h.ready){$('status').textContent='Ready. '+h.graph.published_edges+' articles from '+h.graph.publishers+' publishers in the graph.';loadEx();return}
+ $('status').textContent=h.error?('Startup failed: '+h.error):('Starting up: '+h.stage+'…')}catch(e){$('status').textContent='Starting up…'}setTimeout(poll,3000)}
+async function loadEx(){const d=await (await fetch('/api/examples')).json();$('examples').innerHTML=d.examples.map(e=>`<button class="ghost">${esc(e)}</button>`).join('');
+ document.querySelectorAll('#examples button').forEach(b=>b.onclick=()=>{$('q').value=b.textContent;ask()})}
+async function ask(){const q=$('q').value.trim();if(!q)return;$('go').disabled=true;$('status').textContent='Reading the graph and the sources…';
+ try{const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});const d=await r.json();
+  if(!r.ok){$('status').textContent=d.error||'Something went wrong.';return}
+  $('out').hidden=false;$('answer').textContent=d.answer||'No answer generated';$('note').textContent=d.note||'';
+  $('path').innerHTML=d.path.length?d.path.map(s=>`<div class="step"><b>${esc(s.publisher)}</b> → PUBLISHED → ${s.articles} article${s.articles==1?'':'s'}${s.date.length?' dated '+esc(s.date.join(', ')):''} → passages matching “${esc(s.clause)}”</div>`).join(''):'<div class="step">No publisher from the corpus is named in the question, so all articles were searched.</div>';
+  $('shared').innerHTML=d.shared_entities.length?('Named in more than one retrieved article: '+d.shared_entities.map(e=>`<span>${esc(e.name)}</span>`).join('')):'';
+  $('sources').innerHTML=d.sources.map((s,i)=>`<details><summary>[${i+1}] ${esc(s.source)} · ${esc(s.title)} · ${esc(s.published_at)}</summary><p>${esc(s.text)}</p><p><a href="${esc(s.url)}" rel="noopener" target="_blank">${esc(s.url)}</a></p></details>`).join('');
+  $('meta').textContent=`Graph read ${d.graph_ms} ms · retrieval ${d.retrieval_ms} ms`+(d.llm_seconds?` · answer ${d.llm_seconds} s · $${d.cost_usd} · ${d.model}`:'');
+  $('status').textContent='Done.';$('out').scrollIntoView({behavior:'smooth'})}catch(e){$('status').textContent='Could not reach the server.'}finally{$('go').disabled=false}}
+$('go').onclick=ask;$('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))ask()});poll();
+</script></body></html>

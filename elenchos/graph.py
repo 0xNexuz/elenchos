@@ -15,7 +15,7 @@ class GraphIndex:
     The evaluation asks thousands of questions, so the edges are read once and reused rather than re-read per question.
     """
 
-    def __init__(self, graph, corpus, chunks, log=print):
+    def __init__(self, graph, corpus, chunks, log=print, mentions=True):
         t0 = time.time()
         self.corpus, self.chunks = corpus, chunks
         self.pub_articles = collections.defaultdict(set)
@@ -32,28 +32,32 @@ class GraphIndex:
                 when = str((getattr(n.entity, "properties", None) or {}).get("published_at") or "")[:10]
                 if m and when:
                     self.article_date[int(m.group(1))] = when
-        for i in sorted({i for arts in self.pub_articles.values() for i in arts}):
-            for n in graph.neighbors(article_id(i), depth=1, direction="out", types=["MENTIONS"], limit=1000).neighbors:
-                self.entity[n.entity.id] = {"name": n.entity.name, "type": n.entity.type, "aliases": list(n.entity.aliases)}
-                self._edge(article_id(i), "MENTIONS", n.entity.id)
+        self.chunk_entities = collections.defaultdict(set)
+        self.article_chunks = collections.defaultdict(list)
+        for ci, c in enumerate(chunks):
+            self.article_chunks[c["a"]].append(ci)
+        if mentions:
+            self.ensure_mentions(graph, sorted({i for arts in self.pub_articles.values() for i in arts}))
         self.publisher_of_slug = {slug(a["source"]): a["source"] for a in corpus}
         self.publishers = sorted({a["source"] for a in corpus}, key=len, reverse=True)
-        self.ent_articles = collections.defaultdict(set)
-        for a, es in self.art_entities.items():
-            for e in es:
-                self.ent_articles[e].add(a)
-        # chunk-level mentions: which of the article's SelfGraph entities are named in this chunk
-        self.chunk_entities = []
-        for c in chunks:
-            found = set()
-            for e in self.art_entities.get(c["a"], ()):
-                info = self.entity.get(e)
-                if info and any(len(n) > 2 and n.lower() in c["text"] for n in [info["name"], *info["aliases"]]):
-                    found.add(e)
-            self.chunk_entities.append(found)
         self.stats = {"load_mode": self.load_mode, "load_seconds": round(time.time() - t0, 1), "publishers": len(self.pub_articles),
-                      "articles_with_entities": len(self.art_entities), "entities": len(self.ent_articles),
+                      "articles_with_entities": len(self.art_entities), "entities": len(self.entity),
                       "published_edges": sum(len(v) for v in self.pub_articles.values()), "articles_with_date": len(self.article_date), "mention_edges": sum(len(v) for v in self.art_entities.values())}
+
+    def ensure_mentions(self, graph, article_ids):
+        """Read Article -MENTIONS-> Entity from HydraDB for these articles (once each) and mark which passages name them."""
+        for i in article_ids:
+            if i in self.art_entities:
+                continue
+            self.art_entities[i] = set()
+            for n in graph.neighbors(article_id(i), depth=1, direction="out", types=["MENTIONS"], limit=1000).neighbors:
+                info = {"name": n.entity.name, "type": n.entity.type, "aliases": list(n.entity.aliases)}
+                self.entity[n.entity.id] = info
+                self.art_entities[i].add(n.entity.id)
+                names = [x.lower() for x in [info["name"], *info["aliases"]] if len(x) > 2]
+                for ci in self.article_chunks[i]:
+                    if any(x in self.chunks[ci]["text"] for x in names):
+                        self.chunk_entities[ci].add(n.entity.id)
 
     def _edge(self, f, t, to):
         if t == "PUBLISHED":
