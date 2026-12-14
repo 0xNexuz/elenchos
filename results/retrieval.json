@@ -12,7 +12,7 @@
  "selfgraph_tiers": null,
  "graph": {
   "load_mode": "neighbors",
-  "load_seconds": 26.9,
+  "load_seconds": 28.6,
   "publishers": 49,
   "articles_with_entities": 609,
   "entities": 29444,
@@ -297,9 +297,9 @@
  },
  "tune_extra": {
   "retrieval_latency_ms_per_question": {
-   "vector_rag": 181.52,
-   "bm25": 0.13,
-   "graph": 0.37
+   "vector_rag": 199.89,
+   "bm25": 0.15,
+   "graph": 0.55
   },
   "questions_naming_a_publisher": 1867,
   "questions_with_a_date_hop": 356,
@@ -479,13 +479,13 @@
  },
  "test_extra": {
   "retrieval_latency_ms_per_question": {
-   "vector_rag": 16.06,
-   "bm25": 0.14,
-   "graph": 0.41
+   "vector_rag": 26.74,
+   "bm25": 0.22,
+   "graph": 0.53
   },
   "questions_naming_a_publisher": 475,
   "questions_with_a_date_hop": 90,
   "questions": 511
  },
- "seconds": 53
+ "seconds": 60
 }
